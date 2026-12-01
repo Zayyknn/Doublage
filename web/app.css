@@ -455,7 +455,16 @@ nav.tabs button { position: relative; }
 /* ---------------- Doubler (clients) : la même scène que le Studio, sans les outils de préparation */
 #st-editor.client .studio-only, #st-editor.imported .orig-only { display: none !important; }
 #st-editor.client .line textarea { pointer-events: none; }
-#st-editor.client .pro-only { display: none !important; }   /* onglet Jouer : seulement ce dont les clients ont besoin */
+#st-editor.client .pro-only { display: none !important; }
+#st-editor:not(.client) .client-only { display: none !important; }   /* Préparer : on vérifie, on n'enregistre pas */
+/* Préparer : cartes repliables par leur titre */
+#st-editor:not(.client) .card.foldable > h2 { cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+#st-editor:not(.client) .card.foldable > h2::after { content: ""; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform .2s; opacity: .7; margin: 0 4px 4px 0; }
+#st-editor:not(.client) .card.foldable.folded > h2 { margin-bottom: 0; }
+#st-editor:not(.client) .card.foldable.folded > h2::after { transform: rotate(-45deg); margin: 0 6px 0 0; }
+#st-editor:not(.client) .card.foldable.folded > :not(h2) { display: none !important; }
+#st-editor:not(.client) .card.foldable > h2:hover { color: #fff; }   /* onglet Jouer : seulement ce dont les clients ont besoin */
 /* fin d'une prise : bien visible, par-dessus la scène (aussi en plein écran) */
 .take-done { position: absolute; z-index: 5; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 14px 18px; border-radius: 18px; background: rgba(12,14,22,.88); backdrop-filter: blur(10px); border: 1px solid rgba(61,220,132,.6);

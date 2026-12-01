@@ -609,7 +609,7 @@
     if (mode === "play" || mode === "orig") { e.preventDefault(); togglePause(); }
   });
   document.addEventListener("keydown", (e) => {   // touche R : lancer une prise (pratique en plein écran télé)
-    if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey || !proj || $("#st-editor").classList.contains("hidden")) return;
+    if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey || !proj || !client || $("#st-editor").classList.contains("hidden")) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     if (mode === "idle") { e.preventDefault(); $("#st-record").click(); }
   });
@@ -1305,6 +1305,27 @@
     if (editor.classList.contains("hidden")) $("#st-home").classList.remove("hidden");
   });
   loadScenes();
+
+  // ------------------------------------------------------------ Préparer : cartes repliables
+  // Un clic sur le titre replie ou déplie la carte ; l'état est gardé. Dans Jouer, tout reste ouvert.
+  const FOLD = "studio-folded";
+  let folded = (() => { try { return JSON.parse(localStorage.getItem(FOLD)) || null; } catch { return null; } })()
+    || ["Micro et caméra", "Mixage"];
+  document.querySelectorAll("#st-editor .card:not(.stage)").forEach((card) => {
+    const h = card.querySelector(":scope > h2");
+    if (!h) return;
+    const key = h.textContent.trim();
+    card.classList.add("foldable");
+    card.classList.toggle("folded", folded.includes(key));
+    h.title = "Replier / déplier";
+    h.addEventListener("click", () => {
+      if (client) return;
+      card.classList.toggle("folded");
+      folded = card.classList.contains("folded") ? [...new Set([...folded, key])] : folded.filter((k) => k !== key);
+      try { localStorage.setItem(FOLD, JSON.stringify(folded)); } catch {}
+      if (!card.classList.contains("folded")) setTimeout(resize, 30);
+    });
+  });
 
   // ------------------------------------------------------------ démarrage
   document.querySelector('[data-view="v-studio"]').addEventListener("click", () => { loadProjects(); setTimeout(resize, 50); });
