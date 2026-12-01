@@ -502,7 +502,24 @@ nav.tabs button { position: relative; }
 .film-results { display: grid; gap: 6px; margin-top: 8px; }
 .film-results button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: 11px; background: var(--glass); border: 1px solid var(--line); }
 .film-results button:hover { border-color: var(--accent); } .film-results small { display: block; color: var(--muted); font-size: 12px; }
-.tk-btn.del { color: var(--bad); } .tk-btn.del.armed { background: var(--bad); color: #fff; padding: 0 10px; }
+.tk-btn.del { color: var(--bad); }
+/* Préparer : dernière étape, mettre la scène dans la Bibliothèque */
+.publish-card { border: 1px solid rgba(139,123,255,.45); }
+.publish-card.done { border-color: rgba(61,220,132,.55); }
+.pub-row { display: flex; gap: 14px; align-items: center; margin: 4px 0 14px; }
+.pub-poster { flex: none; width: 74px; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #2a2a2a, #111); display: grid; place-items: center; font-size: 22px; }
+.pub-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pub-txt { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pub-txt b { font-size: 16px; } .pub-txt small { color: var(--muted); }
+.pub-txt .btn { width: auto; margin-top: 4px; }
+#st-pub-go { width: 100%; padding: 14px; font-size: 16px; }
+.film-results { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.film-results button { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.film-results .fr-p { aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #2a2a2a, #111); display: grid; place-items: center; font-size: 22px; }
+.film-results .fr-p img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.film-results b { font-size: 12.5px; line-height: 1.25; }
+.scene-card .badge-lib { position: absolute; z-index: 2; left: 8px; top: 8px; padding: 3px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+  background: rgba(0,0,0,.65); color: #ffd36b; } .scene-card .badge-lib.ok { color: #3ddc84; } .tk-btn.del.armed { background: var(--bad); color: #fff; padding: 0 10px; }
 #st-editor.client > #st-title { display: none; }   /* le nom de la scène est dans la barre du haut, pour garder la place à la vidéo */
 .st-scene-name { align-self: center; font-size: 18px; font-weight: 650; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
 #st-editor:not(.client) .client-only { display: none !important; }   /* Préparer : on vérifie, on n'enregistre pas */

@@ -55,7 +55,75 @@ def search(query: str, limit: int = 5) -> list[dict]:
            + urllib.parse.quote("|".join(titles)))
     pages = _get(url).get("query", {}).get("pages", {}).values()
     desc = {p["title"]: p.get("description", "") for p in pages}
-    return [{"title": t, "description": desc.get(t, "")} for t in titles if "film" in desc.get(t, "").lower()]
+    films_only = [t for t in titles if "film" in desc.get(t, "").lower() and not desc.get(t, "").lower().startswith(("série", "serie", "saga", "franchise"))]
+    return [{"title": t, "description": desc.get(t, "")} for t in films_only]
+
+
+def search_with_posters(query: str, limit: int = 8) -> list[dict]:
+    """Comme search, avec la jaquette de chaque film (Wikipédia anglais, où sont les affiches) pour choisir à l'œil."""
+    hits = search(query, limit)
+    if not hits:
+        return []
+    try:
+        q = _get("https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=langlinks&lllang=en&lllimit=max&titles="
+                 + urllib.parse.quote("|".join(h["title"] for h in hits)))
+        en = {p["title"]: (p.get("langlinks") or [{}])[0].get("*") for p in q.get("query", {}).get("pages", {}).values()}
+        for h in hits:   # le résumé de la page anglaise donne l'affiche (la recherche groupée ne renvoie pas les affiches)
+            name = en.get(h["title"])
+            h["poster"] = None
+            if name:
+                try:
+                    sm = _get("https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(name.replace(" ", "_")))
+                    h["poster"] = (sm.get("thumbnail") or {}).get("source")
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return hits
+
+
+ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10}
+
+
+def _nth_film(words: list[str]) -> str | None:
+    """Nom qui finit par un numéro (« Harry Potter 4 », « Toy Story III ») : on retrouve la saga (Wikidata), on range
+    ses films par numéro dans la saga, sinon par date de sortie, et on garde le n-ième."""
+    if len(words) < 2:
+        return None
+    last = words[-1].lower()
+    n = int(last) if last.isdigit() else ROMAN.get(last)
+    if not n or n > 12:
+        return None
+    saga = " ".join(words[:-1])
+    need = [w for w in _norm(saga) if w not in NOISE]
+    if not need:
+        return None
+    for hit in search(saga, 6):   # un film de la saga, pour remonter à la saga elle-même
+        if not all(w in set(_norm(hit["title"])) for w in need):
+            continue
+        qid = _get("https://fr.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(hit["title"].replace(" ", "_"))).get("wikibase_item")
+        if not qid:
+            continue
+        claims = _get(f"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids={qid}")["entities"][qid]["claims"]
+        for c in claims.get("P179", []):
+            series = (c["mainsnak"].get("datavalue") or {}).get("value", {}).get("id")
+            if not series:
+                continue
+            query = ("SELECT ?film ?ord ?date ?page WHERE { ?film p:P179 ?st . ?st ps:P179 wd:%s . OPTIONAL { ?st pq:P1545 ?ord } "
+                     "VALUES ?type { wd:Q11424 wd:Q29168811 wd:Q24869 wd:Q202866 } ?film wdt:P31 ?type . OPTIONAL { ?film wdt:P577 ?date } "
+                     "?page schema:about ?film ; schema:isPartOf <https://fr.wikipedia.org/> . }" % series)
+            rows = _get("https://query.wikidata.org/sparql?format=json&query=" + urllib.parse.quote(query), timeout=20)["results"]["bindings"]
+            items = {}
+            for r in rows:
+                title = urllib.parse.unquote(r["page"]["value"].rsplit("/", 1)[-1]).replace("_", " ")
+                ordv = r.get("ord", {}).get("value", "")
+                key = (float(ordv) if re.fullmatch(r"\d+(\.\d+)?", ordv) else 999, r.get("date", {}).get("value", "9999"))
+                items[title] = min(items.get(title, key), key)
+            ranked = [t for t, _ in sorted(items.items(), key=lambda kv: kv[1])]
+            if len(ranked) >= n:
+                return ranked[n - 1]
+        break
+    return None
 
 
 def guess(name: str) -> str | None:
@@ -63,6 +131,19 @@ def guess(name: str) -> str | None:
     premiers mots (« Je suis Iron Man » -> « Iron Man ») ; un résultat n'est gardé que si tous les mots de son titre
     sont dans le nom de la scène (pas de film au hasard)."""
     words = clean_title(name).split()
+    if words and (words[-1].isdigit() or words[-1].lower() in ROMAN):
+        # d'abord un film dont le titre contient ce numéro (« Toy Story 3 »)…
+        have = set(_norm(" ".join(words)))
+        for hit in search(" ".join(words), 6):
+            tw = _norm(re.sub(r"\s*\(.*?\)\s*", " ", hit["title"]))
+            if words[-1].lower() in tw and all(w in have for w in tw if w not in NOISE):
+                return hit["title"]
+    try:   # … sinon le n-ième film de la saga (« Harry Potter 4 » -> la Coupe de feu)
+        numbered = _nth_film(words)
+    except Exception:
+        numbered = None
+    if numbered:
+        return numbered
     seen = set()
     for i in range(len(words)):
         query = " ".join(words[i:])

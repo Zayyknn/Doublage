@@ -158,6 +158,7 @@
     $("#st-projects").innerHTML = list.length ? list.map((p, i) => `
       <div class="scene-card" data-open="${i}" role="button" tabindex="0" title="Ouvrir">
         <button class="btn small ghost danger sc-del" data-remove="${i}" title="Supprimer la vidéo, ses prises et ses vidéos terminées">🗑</button>
+        <span class="badge-lib${p.published ? " ok" : ""}">${p.published ? "✓ Bibliothèque" : "À terminer"}</span>
         <div class="poster"><video muted playsinline preload="metadata" src="${file(p, "ambiance.mp4")}#t=4"></video>
           <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
           <span class="dur">${fmt(p.duration)}</span></div>
@@ -211,7 +212,13 @@
     $("#st-editor").classList.remove("hidden");
     $("#st-title").textContent = proj.title;
     $("#st-scene-name").textContent = proj.title;
-    renderFilm();
+    renderFilm(); renderPublish();
+    if (!client && !proj.film_checked && !proj.film) {   // nouvelle vidéo : on devine le film tout de suite (« Harry Potter 4 »…)
+      const p = proj;
+      D.post(`/api/studio/${encodeURIComponent(p.id)}/film/auto`).then((r) => {
+        if (proj === p && r.film) { proj.film = r.film; proj.film_checked = true; renderFilm(); renderPublish(); }
+      }).catch(() => {});
+    }
     video.src = url("ambiance.mp4");
     vocals.src = url("vocals.m4a");
     who = proj.speakers[0].id;
@@ -902,12 +909,39 @@
     const none = $("#st-film-none");
     if (none) none.onclick = () => chooseFilm(null);
   }
+  // Dernière étape de Préparer : la scène n'apparaît dans la Bibliothèque (et dans Jouer) qu'une fois validée ici
+  function renderPublish() {
+    const f = proj.film, on = !!proj.published;
+    $("#st-publish").classList.toggle("done", on);
+    $("#st-publish h2").textContent = on ? "✓ Dans la Bibliothèque" : "Dernière étape : la Bibliothèque";
+    $("#st-pub-poster").innerHTML = f && f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent((f.wiki || "") + (f.v || ""))}" alt="">` : "🎬";
+    $("#st-pub-title").textContent = f ? `${f.title}${f.year ? " (" + f.year + ")" : ""}` : "Aucun film choisi";
+    $("#st-pub-hint").textContent = on ? (f ? "La scène est rangée avec ce film dans la Bibliothèque et dans Jouer." : "Elle est dans « Autres scènes » de la Bibliothèque et de Jouer.")
+      : f ? "La scène sera rangée avec ce film, sa jaquette et son résumé." : "Elle sera rangée dans « Autres scènes ». Choisis le film pour avoir sa jaquette.";
+    $("#st-pub-film").textContent = f ? "🎬 Changer de film" : "🎬 Choisir la jaquette du film";
+    $("#st-pub-go").textContent = on ? "Retirer de la Bibliothèque" : "✓ Créer la scène dans la Bibliothèque";
+    $("#st-pub-go").className = on ? "btn ghost danger" : "btn primary";
+  }
+  $("#st-pub-go").onclick = async () => {
+    const on = !proj.published;
+    if (await save({ published: on })) {
+      proj.published = on; renderPublish();
+      D.toast(on ? `« ${proj.film ? proj.film.title : proj.title} » est dans la Bibliothèque` : "Retirée de la Bibliothèque", 4000);
+    }
+  };
+  $("#st-pub-film").onclick = () => {
+    const card = $("#st-film-q").closest(".card");
+    card.classList.remove("folded");
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!$("#st-film-q").value) $("#st-film-q").value = proj.title.replace(/\s+\d{1,2}-\d{1,2}\s+\d{1,2}h\d{2}$/, "").replace(/[_-]+/g, " ");
+    searchFilm();
+  };
   async function chooseFilm(wiki) {
     $("#st-film-results").innerHTML = `<p class="hint" style="margin:0">${wiki ? "Récupération de la fiche…" : "…"}</p>`;
     try {
       const r = await D.api(`/api/studio/${encodeURIComponent(proj.id)}/film`, { method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wiki }) });
-      proj.film = r.film; proj.film_checked = true; renderFilm();
+      proj.film = r.film; proj.film_checked = true; renderFilm(); renderPublish();
       D.toast(r.film ? `Film : ${r.film.title}` : "Plus de film pour cette vidéo");
     } catch (e) { $("#st-film-results").innerHTML = ""; D.toast(e.message, 5000); }
   }
@@ -917,7 +951,8 @@
     $("#st-film-results").innerHTML = `<p class="hint" style="margin:0">Recherche…</p>`;
     try {
       const hits = await D.api(`/api/studio/film/search?q=${encodeURIComponent(q)}`);
-      $("#st-film-results").innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}"><b>${esc(h.title)}</b><small>${esc(h.description)}</small></button>`).join("")
+      $("#st-film-results").innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}" title="${esc(h.description)}">
+          <div class="fr-p">${h.poster ? `<img src="${esc(h.poster)}" alt="" loading="lazy">` : "🎬"}</div><b>${esc(h.title.replace(/\s*\((film|téléfilm)[^)]*\)$/, ""))}</b><small>${esc((h.description.match(/(19|20)\d{2}/) || [""])[0])}</small></button>`).join("")
         : `<p class="hint" style="margin:0">Aucun film trouvé.</p>`;
       $("#st-film-results").querySelectorAll("[data-hit]").forEach((b) => (b.onclick = () => chooseFilm(hits[b.dataset.hit].title)));
     } catch (e) { $("#st-film-results").innerHTML = ""; D.toast(e.message, 5000); }
@@ -1298,55 +1333,72 @@
   // ------------------------------------------------------------ onglet Doubler (clients)
   // Accueil façon Netflix / IPTVX : la scène du film défile en fond (comme une bande-annonce), le titre et « Jouer »
   // au centre ; rangée d'affiches des films, rangée de toutes les scènes ; un clic sur une affiche ouvre sa fiche.
-  let nfGroups = [], nfHero = 0, nfTimer = 0, nfAutoBusy = false;
+  let nfGroups = [], nfHero = 0, nfTimer = 0, nfAutoBusy = false, nfShown = false, nfHeroKey = null;
   const sceneFile = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
   const nfName = (g) => g.film ? g.film.title : (g.scenes.length > 1 ? "Autres scènes" : g.scenes[0].title);
   const nfPoster = (g) => { const p = g.scenes.find((x) => x.film && x.film.poster); return p ? sceneFile(p, "poster.jpg") : ""; };
   const nfAbout = (g) => g.film && g.film.about ? g.film.about.replace(/,?\s*sorti(e)? en \d{4}/, "").trim() : "";
-  function nfVideo(v, p) {      // la scène en fond, muette, à partir du premier tiers
+  // Extrait de 10 s de la scène, muet : au tiers de la scène (20 s au plus). onEnd : appelé à la fin de l'extrait
+  // (accueil : on passe au film suivant) ; sans onEnd (fiche), l'extrait tourne en boucle.
+  const CLIP = 10;
+  // bandes noires incrustées dans la vidéo : on n'affiche que l'image (object-view-box), mesurée une fois par scène
+  const nfFrames = new Map();
+  async function nfCrop(v, p) {
+    v.style.objectViewBox = "";
+    let f = nfFrames.get(p.id);
+    if (!f) { try { f = await D.api(`/api/studio/${encodeURIComponent(p.id)}/frame`); nfFrames.set(p.id, f); } catch { return; } }
+    if (v.dataset.src !== sceneFile(p, "ambiance.mp4") || !f.W || (f.w >= f.W && f.h >= f.H)) return;
+    const pc = (a, b) => (100 * a / b).toFixed(3) + "%";
+    v.style.objectViewBox = `inset(${pc(f.y, f.H)} ${pc(f.W - f.w - f.x, f.W)} ${pc(f.H - f.h - f.y, f.H)} ${pc(f.x, f.W)})`;
+  }
+  function nfVideo(v, p, onEnd) {
     const src = sceneFile(p, "ambiance.mp4");
-    v._want = true;   // remis à false quand on passe à l'image : un chargement en retard ne doit pas la recouvrir
-    if (v.dataset.src === src) { if (v.readyState >= 2) v.classList.add("on"); v.play().catch(() => {}); return; }
-    v.classList.remove("on"); v.dataset.src = src; v.src = src;
-    v.onloadedmetadata = () => { try { v.currentTime = Math.min((v.duration || 0) * 0.3, 20); } catch {} };
+    setTimeout(() => nfCrop(v, p), 0);
+    v._want = true; v._onEnd = onEnd || null;   // _want remis à false quand on repasse à l'image
+    const startClip = () => { try { v._clipStart = Math.min((v.duration || 0) * 0.3, 20); v.currentTime = v._clipStart; } catch {} };
+    v.ontimeupdate = () => {
+      if (v._clipStart == null || v.currentTime < v._clipStart + CLIP) return;
+      if (v._onEnd) { const f = v._onEnd; v._onEnd = null; f(); } else v.currentTime = v._clipStart;
+    };
+    v.onended = () => { if (v._onEnd) { const f = v._onEnd; v._onEnd = null; f(); } else startClip(); };
+    if (v.dataset.src === src && v.readyState >= 1) {
+      startClip(); if (v.readyState >= 2) v.classList.add("on"); v.play().catch(() => {}); return;
+    }
+    v.classList.remove("on"); v._clipStart = null; v.dataset.src = src; v.src = src;
+    v.onloadedmetadata = startClip;
     v.onloadeddata = () => { if (!v._want) return; v.classList.add("on"); v.play().catch(() => {}); };
   }
-  // image de fond / logo TMDB d'un film (sinon la vidéo de la scène et le titre en texte)
+  // logo du titre ; image de fond : celle du film (TMDB) si on l'a, sinon une image nette de la scène, en pleine
+  // définition et au bon format (la première image de l'extrait : l'image se fond dans la vidéo)
   const nfArt = (g, name) => { const p = g.scenes.find((x) => x.film && x.film[name === "logo.png" ? "logo" : "backdrop"]);
-    return p ? sceneFile(p, name) + "?v=" + encodeURIComponent(p.film.tmdb_id || "") : ""; };
-  // Fond de l'accueil et de la fiche, au choix (Réglages, ou le bouton en bas à gauche de l'accueil) :
-  // « image-video » (défaut) l'image du film puis la scène qui se joue, « video » la scène seule, « image » l'image seule.
-  // L'image : celle de fond du film si on l'a (TMDB), sinon son affiche, agrandie et floutée.
+    return p ? sceneFile(p, name) + "?v=" + encodeURIComponent((p.film.tmdb_id || "") + (p.film.v || "")) : ""; };
+  const nfStill = (g) => `/api/studio/${encodeURIComponent(g.scenes[0].id)}/still`;
+  // Fond, au choix (Réglages, ou le bouton en bas à gauche de l'accueil) : « image-video » (défaut) l'image puis
+  // l'extrait de 10 s, « video » l'extrait seul, « image » l'image seule.
   const FOND = "studio-fond-accueil";
   const nfMode = () => { try { return localStorage.getItem(FOND) || "image-video"; } catch { return "image-video"; } };
   const FOND_TXT = { "image-video": "🖼 → 🎬 Image puis vidéo", video: "🎬 Vidéo de la scène", image: "🖼 Image du film" };
-  function nfBackdrop(img, video, g) {
-    const back = nfArt(g, "backdrop.jpg"), poster = nfPoster(g);
-    const src = back || poster, mode = src ? nfMode() : "video";
+  function nfBackdrop(img, video, g, onDone) {
+    const src = nfArt(g, "backdrop.jpg") || nfStill(g), mode = nfMode();
     clearTimeout(img._t);
     const tok = (img._tok = (img._tok || 0) + 1);   // les minuteries d'un ancien affichage n'agissent plus
-    img.classList.toggle("poster", !back);
-    // sans image de fond officielle : l'affiche nette par-dessus son flou (accueil seulement)
-    const card = img.id === "nf-bgi" ? $("#nf-pcard") : null;
-    const showCard = () => { if (card) card.classList.remove("on"); };   // l affiche est déjà en grand, nette : pas de double
-    if (mode === "video") { img.classList.remove("on"); showCard(false); nfVideo(video, g.scenes[0]); return; }
-    video._want = false; video.pause(); video.classList.remove("on");
-    showCard(true);
+    const done = onDone ? () => { if (img._tok === tok) onDone(); } : null;
+    if (mode === "video") { img.classList.remove("on"); nfVideo(video, g.scenes[0], done); return; }
+    video._want = false; video._onEnd = null; video.pause(); video.classList.remove("on");
     if (img.dataset.src !== src) { img.classList.remove("on"); img.dataset.src = src; img.onload = () => img.classList.add("on"); img.src = src; }
     else img.classList.add("on");
-    if (mode === "image-video") {   // quelques secondes d'image, puis la scène prend le relais
-      img._t = setTimeout(() => {
-        if (img._tok !== tok) return;
-        nfVideo(video, g.scenes[0]);
-        video.addEventListener("playing", () => { if (img._tok === tok) { img.classList.remove("on"); showCard(false); } }, { once: true });
-      }, 4000);
-    }
+    if (mode === "image") { if (done) img._t = setTimeout(done, 7000); return; }
+    img._t = setTimeout(() => {   // un court instant d'image, puis l'extrait prend le relais
+      if (img._tok !== tok) return;
+      nfVideo(video, g.scenes[0], done);
+      video.addEventListener("playing", () => { if (img._tok === tok) img.classList.remove("on"); }, { once: true });
+    }, 2500);
   }
   function nfFondButton() { $("#nf-fond").textContent = FOND_TXT[nfMode()]; if ($("#fond-mode")) $("#fond-mode").value = nfMode(); }
   function nfSetFond(m) {
     try { localStorage.setItem(FOND, m); } catch {}
     nfFondButton();
-    if (nfGroups.length) { $("#nf-bgv").dataset.src = ""; nfShowHero(nfHero); }
+    if (nfGroups.length) nfShowHero(nfHero);
   }
   function nfLogo(img, title, g) {
     const logo = nfArt(g, "logo.png");
@@ -1355,11 +1407,21 @@
     img.classList.toggle("dark", !!(pf && pf.film.logo_dark));   // logo noir : affiché en blanc
     if (logo) { img.src = logo; img.alt = nfName(g); }
   }
+  // La grande boucle : chaque film de la Bibliothèque passe en grand, son extrait de 10 s, puis le suivant
+  function nfNext() {
+    clearTimeout(nfTimer);
+    const busy = $("#db-home").classList.contains("hidden") || !$("#nf-modal").classList.contains("hidden") || !document.querySelector("#v-dub.on");
+    if (busy) { nfTimer = setTimeout(nfNext, 2000); return; }   // on reprend quand l'accueil est de nouveau à l'écran
+    nfShowHero(nfHero + 1);
+  }
   function nfShowHero(k) {
     if (!nfGroups.length) return;
     nfHero = (k + nfGroups.length) % nfGroups.length;
     const g = nfGroups[nfHero], n = g.scenes.length;
-    nfBackdrop($("#nf-bgi"), $("#nf-bgv"), g);
+    nfHeroKey = g.key;
+    clearTimeout(nfTimer);
+    nfTimer = setTimeout(nfNext, 25000);   // filet de sécurité si la vidéo ne se lance pas
+    nfBackdrop($("#nf-bgi"), $("#nf-bgv"), g, nfNext);
     $("#nf-title").textContent = nfName(g);
     nfLogo($("#nf-logo"), $("#nf-title"), g);
     const genres = g.film && g.film.genres && g.film.genres.length ? g.film.genres.slice(0, 2).join(" · ") : nfAbout(g);
@@ -1369,20 +1431,13 @@
     $("#nf-play").onclick = () => (n > 1 ? nfSheet(g) : open(g.scenes[0].id, { client: true }));
     $("#nf-info-btn").onclick = () => nfSheet(g);
     $("#nf-dots").innerHTML = nfGroups.length > 1 ? nfGroups.map((_, i) => `<i class="${i === nfHero ? "on" : ""}" data-h="${i}"></i>`).join("") : "";
-    $("#nf-dots").querySelectorAll("[data-h]").forEach((d) => (d.onclick = () => { nfShowHero(Number(d.dataset.h)); nfRotate(); }));
+    $("#nf-dots").querySelectorAll("[data-h]").forEach((d) => (d.onclick = () => nfShowHero(Number(d.dataset.h))));
   }
   setTimeout(() => {
     $("#nf-fond").onclick = () => { const order = ["image-video", "video", "image"]; nfSetFond(order[(order.indexOf(nfMode()) + 1) % 3]); };
     if ($("#fond-mode")) $("#fond-mode").onchange = (e) => nfSetFond(e.target.value);
     nfFondButton();
   }, 0);
-  function nfRotate() {         // un film après l'autre en grand, toutes les 14 s
-    clearInterval(nfTimer);
-    if (nfGroups.length > 1) nfTimer = setInterval(() => {
-      if ($("#db-home").classList.contains("hidden") || !$("#nf-modal").classList.contains("hidden") || !document.querySelector("#v-dub.on")) return;
-      nfShowHero(nfHero + 1);
-    }, 14000);
-  }
   function nfSheet(g) {         // la fiche du film, comme dans IPTVX
     const n = g.scenes.length, total = g.scenes.reduce((t, p) => t + (p.duration || 0), 0);
     nfBackdrop($("#nf-sheet-bgi"), $("#nf-sheet-v"), g);
@@ -1453,7 +1508,7 @@
 
   async function loadScenes() {
     let list = [];
-    try { list = await D.api("/api/studio"); } catch (e) { return; }
+    try { list = (await D.api("/api/studio")).filter((p) => p.published); } catch (e) { return; }
     const groups = new Map();
     list.forEach((p) => {
       const key = p.film ? p.film.wiki : "__autres";
@@ -1467,7 +1522,10 @@
       $("#nf-rows").innerHTML = ""; $("#nf-dots").innerHTML = ""; renderLibFilms();
       return;
     }
-    nfShowHero(Math.min(nfHero, nfGroups.length - 1)); nfRotate();
+    // la boucle continue d'elle-même ; on ne la relance que si le film affiché a changé (fiche trouvée entre-temps…)
+    const cur = nfGroups.findIndex((g) => g.key === nfHeroKey);
+    if (!nfShown || cur < 0) { nfShown = true; nfShowHero(0); }
+    else if (cur !== nfHero) nfHero = cur;
     // rangées façon Netflix : récents, puis les catégories connues (Marvel, Disney, Super-héros, Comédie…)
     const films = nfGroups.filter((g) => g.film);
     const rows = [];

@@ -118,7 +118,7 @@ def _build(project_dir: Path, title: str):
     duration = float(core.probe(project_dir / "original.mp4", "v:0", "format=duration") or 0) or None
     write(project_dir, "meta.json", {"title": title, "created": time.time(), "duration": duration, "separation": separation,
                                      **({"separation_error": separation_error} if separation_error else {}),
-                                     "speakers": core.speakers_meta(1), "latency_ms": 0,
+                                     "speakers": core.speakers_meta(1), "latency_ms": 0, "published": False,
                                      "mix": {"voice": 1.2, "ambience": 1.0, "keep_original": True, "original": 1.0}})
 
 
@@ -187,6 +187,9 @@ def projects():
                               "duration": meta.get("duration"), "speakers": len(meta.get("speakers", [])) or 1,
                               "finals": _finals(path), "clips": len(read(path, "clips.json", [])),
                               "film": meta.get("film"),
+                              # dans la Bibliothèque (et Jouer) seulement une fois validée dans Préparer ;
+                              # les vidéos d'avant ce réglage y restent si elles sont prêtes
+                              "published": bool(meta.get("published", (path / "ambiance.mp4").exists())),
                               "film_checked": _film_done(meta)})
     return sorted(items, key=lambda item: item["created"], reverse=True)
 
@@ -208,7 +211,7 @@ def _film_done(meta: dict) -> bool:
 @router.get("/film/search")
 def film_search(q: str):
     try:
-        return films.search(q.strip(), 6) if q.strip() else []
+        return films.search_with_posters(q.strip(), 8) if q.strip() else []
     except Exception as exc:
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
 
@@ -285,6 +288,7 @@ def get_project(project_id: str):
     words = read(path, "words.json", [])
     for w in words:
         w.setdefault("sp", 0)
+    meta.setdefault("published", (path / "ambiance.mp4").exists())
     return {"id": project_id, **meta, "words": words, "clips": read(path, "clips.json", []),
             "finals": _finals(path), "job": jobs.get(project_id)}
 
@@ -319,6 +323,8 @@ def update_project(project_id: str, data: dict = Body(...)):
                                 for s in data["speakers"]]
         if "latency_ms" in data:
             meta["latency_ms"] = max(-1000, min(1000, int(data["latency_ms"])))
+        if "published" in data:
+            meta["published"] = bool(data["published"])
         if "mix" in data:
             meta["mix"] = {**meta.get("mix", {}), **{k: data["mix"][k] for k in ("voice", "ambience", "keep_original", "original")
                                                     if k in data["mix"]}}
@@ -481,10 +487,68 @@ def import_scene(data: dict = Body(...)):
     write(project_dir, "clips.json", [])
     duration = float(core.probe(project_dir / "ambiance.mp4", "v:0", "format=duration") or 0) or None
     write(project_dir, "meta.json", {"title": title, "created": time.time(), "duration": duration, "imported": True,
+                                     "published": True,   # scène déjà prête (exportée de Préparer) : directement dans la Bibliothèque
                                      "separation": "import", "speakers": speakers,
                                      "latency_ms": int((scene or {}).get("latency_ms", 0) or 0),
                                      "mix": {"voice": 1.2, "ambience": 1.0, "keep_original": False, "original": 1.0}})
     return {"id": project_id, "rythmo": bool(words)}
+
+
+def _frame(path: Path) -> dict:
+    """Où est l'image dans la vidéo : beaucoup de vidéos ont des bandes noires incrustées (une scène 16:9 dans un
+    cadre 4:3…). Mesuré une fois (cropdetect de ffmpeg sur l'extrait de l'accueil), gardé dans meta.json."""
+    meta = read(path, "meta.json", {})
+    if meta.get("frame"):
+        return meta["frame"]
+    src = path / "ambiance.mp4"
+    W = int(core.probe(src, "v:0", "stream=width") or 0)
+    H = int(core.probe(src, "v:0", "stream=height") or 0)
+    duration = float(core.probe(src, "v:0", "format=duration") or 0)
+    at = min(duration * 0.3, 20.0)
+    frame = {"W": W, "H": H, "w": W, "h": H, "x": 0, "y": 0, "at": round(at, 2)}
+    try:
+        import subprocess
+        res = subprocess.run(["ffmpeg", "-hide_banner", "-ss", f"{max(0.0, at - 2):.2f}", "-i", str(src), "-t", "12",
+                              "-vf", "cropdetect=24:2:0", "-f", "null", "-"], capture_output=True, text=True, timeout=60)
+        crops = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", res.stderr)
+        if crops:
+            w, h, x, y = (int(v) for v in max(set(crops), key=crops.count))   # la découpe la plus fréquente
+            if w >= W * 0.5 and h >= H * 0.4 and (w < W - 4 or h < H - 4):
+                frame.update(w=w, h=h, x=x, y=y)
+    except Exception:
+        pass
+    with lock:
+        meta = read(path, "meta.json", {})
+        meta["frame"] = frame
+        write(path, "meta.json", meta)
+    return frame
+
+
+@router.get("/{project_id}/frame")
+def project_frame(project_id: str):
+    path = project(project_id)
+    if not (path / "ambiance.mp4").exists():
+        raise HTTPException(404, "Pas encore de vidéo")
+    return _frame(path)
+
+
+@router.get("/{project_id}/still")
+def project_still(project_id: str):
+    """Image nette de la scène pour l'accueil de Jouer : la première image de l'extrait qui s'y joue ensuite
+    (au tiers de la scène, 20 s au plus), en pleine définition et sans bandes noires. Gardée dans la scène (still.jpg)."""
+    path = project(project_id)
+    out = path / "still.jpg"
+    if not out.exists():
+        src = path / "ambiance.mp4"
+        if not src.exists():
+            raise HTTPException(404, "Pas encore de vidéo")
+        f = _frame(path)
+        try:
+            core.ffmpeg("-ss", f"{f['at']:.2f}", "-i", str(src), "-frames:v", "1",
+                        "-vf", f"crop={f['w']}:{f['h']}:{f['x']}:{f['y']},scale='min(1920,iw)':-2", "-q:v", "2", str(out))
+        except RuntimeError as exc:
+            raise HTTPException(500, f"Image impossible : {exc}") from exc
+    return FileResponse(out)
 
 
 @router.get("/{project_id}/file/{name:path}")
