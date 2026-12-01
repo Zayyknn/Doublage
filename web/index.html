@@ -30,19 +30,29 @@
 
   <!-- ============================== DOUBLER (clients) ============================== -->
   <section class="view on" id="v-dub">
-    <div id="db-home">
-      <div class="db-head">
-        <div><h1>Jouer</h1>
-          <p class="lede">Choisis une scène, mets ton casque : la bande défile, à toi de jouer.</p></div>
-        <label class="btn small db-add" id="db-drop" title="Une scène exportée de Préparer, ou n'importe quelle vidéo déjà sans voix. Tu peux aussi la glisser ici.">
+    <div id="db-home" class="nf">
+      <section class="nf-hero" id="nf-hero">
+        <div class="nf-bg" id="nf-bg"></div>
+        <div class="nf-hero-in">
+          <div class="nf-poster" id="nf-poster"></div>
+          <div class="nf-info">
+            <span class="nf-kicker">À toi de jouer</span>
+            <h1 id="nf-title">Jouer</h1>
+            <div class="nf-meta" id="nf-meta"></div>
+            <p class="nf-synopsis" id="nf-synopsis">Choisis une scène, mets ton casque : la bande défile, à toi de jouer.</p>
+            <div class="nf-actions"><button class="btn nf-play hidden" id="nf-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Jouer</button>
+        <label class="btn db-add" id="db-drop" title="Une scène exportée de Préparer, ou n'importe quelle vidéo déjà sans voix. Tu peux aussi la glisser ici.">
           <input type="file" id="db-file" accept="video/mp4,video/*,.mp4,.mov,.mkv" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span id="db-drop-title">Ajouter une scène</span><small id="db-drop-sub" class="hidden"></small>
-        </label>
-      </div>
+        </label></div>
+          </div>
+        </div>
+      </section>
       <div class="status hidden" id="db-up"><div class="sep-prog"><div class="sep-line"><span id="db-up-step">Envoi…</span><b id="db-up-pct">0 %</b></div>
         <div class="progress"><div id="db-up-bar"></div></div></div></div>
-      <div class="scene-grid" id="db-scenes"></div>
+      <section class="nf-row"><h3 id="nf-scenes-title">Scènes</h3><div class="nf-scroll scene-row" id="db-scenes"></div></section>
+      <section class="nf-row" id="nf-films-row"><h3>Films</h3><div class="nf-scroll" id="nf-films"></div></section>
     </div>
     <div id="db-editor-slot"></div>
   </section>
@@ -229,6 +239,7 @@
             <button class="btn ctl icon ghost" id="st-tv-go" title="Plein écran (télé)">⛶</button>
           </div>
         </div>
+        <div class="take-strip client-only" id="st-takes"></div>
       </div>
 
       <div class="glass card devices pro-only">
@@ -263,6 +274,14 @@
           <button class="btn small" id="st-recount-go">Recompter</button>
         </div>
         <div class="status hidden" id="st-recount-status"></div>
+      </div>
+
+      <div class="glass card studio-only">
+        <h2>Film</h2>
+        <p class="hint" style="margin-top:0">La fiche du film (affiche, résumé) qui présente cette scène dans l'onglet Jouer. Trouvée toute seule d'après le nom de la vidéo ; change-la si elle n'est pas bonne.</p>
+        <div class="film-now" id="st-film-now"></div>
+        <div class="film-search"><input type="text" id="st-film-q" placeholder="Titre du film…"><button class="btn small" id="st-film-go">Rechercher</button></div>
+        <div class="film-results" id="st-film-results"></div>
       </div>
 
       <div class="glass card clips-card">

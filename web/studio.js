@@ -211,6 +211,7 @@
     $("#st-editor").classList.remove("hidden");
     $("#st-title").textContent = proj.title;
     $("#st-scene-name").textContent = proj.title;
+    renderFilm();
     video.src = url("ambiance.mp4");
     vocals.src = url("vocals.m4a");
     who = proj.speakers[0].id;
@@ -858,28 +859,71 @@
   // ------------------------------------------------------------ prises
   function renderClips() {
     $("#st-export-quick").classList.toggle("hidden", !proj.clips.length);   // Jouer : l'export dès qu'il y a une prise
-    if (!proj.clips.length) {
-      $("#st-clips").innerHTML = `<p class="hint" style="margin:0">Aucune prise. Choisis qui tu doubles, place-toi avant sa réplique (⏭) et appuie sur Enregistrer.</p>`;
-      return;
-    }
-    $("#st-clips").innerHTML = [...proj.clips].sort((a, b) => a.from - b.from).map((c) => {
+    const sorted = [...proj.clips].sort((a, b) => a.from - b.from);
+    // Jouer : les prises en ligne sous les commandes ; Préparer : la carte Prises
+    $("#st-takes").innerHTML = sorted.length ? `<span class="tk-label">Prises</span>` + sorted.map((c, i) => {
+      const s = speaker(c.sp);
+      return `<div class="tk" style="--c:${s.color}"><i></i><span>${i + 1}. ${esc(s.name)} · ${fmt(c.from)}–${fmt(c.to)}${c.cam ? " 🎥" : ""}</span>
+        <button class="tk-btn" data-go="${c.id}" title="Réécouter cette prise">▶</button><button class="tk-btn del" data-del="${c.id}" title="Supprimer cette prise">✕</button></div>`;
+    }).join("") : "";
+    $("#st-clips").innerHTML = sorted.length ? sorted.map((c) => {
       const s = speaker(c.sp);
       return `<div class="clip" style="--c:${s.color}"><i></i><span><b>${esc(s.name)}</b> · ${fmt(c.from)} → ${fmt(c.to)}</span>
         <button class="btn small ghost" data-go="${c.id}" title="Écouter">▶</button>
         <button class="btn small ghost danger" data-del="${c.id}" title="Supprimer">✕</button></div>`;
-    }).join("");
-    $("#st-clips").querySelectorAll("[data-go]").forEach((b) => (b.onclick = async () => {
+    }).join("") : `<p class="hint" style="margin:0">Aucune prise pour l'instant.</p>`;
+    document.querySelectorAll("#st-clips [data-go], #st-takes [data-go]").forEach((b) => (b.onclick = async () => {
       const c = proj.clips.find((k) => k.id === b.dataset.go);
       stopAll(); await swapSource("ambiance.mp4");
       video.currentTime = Math.max(0, c.from - 0.5);
       play("play");
     }));
-    $("#st-clips").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    document.querySelectorAll("#st-clips [data-del], #st-takes [data-del]").forEach((b) => (b.onclick = async () => {
+      if (!b.classList.contains("armed")) {   // 1er clic : confirmer (pas de fenêtre de dialogue)
+        b.classList.add("armed"); b.textContent = "Supprimer ?";
+        setTimeout(() => { if (b.isConnected) { b.classList.remove("armed"); b.textContent = "✕"; } }, 3500);
+        return;
+      }
       await D.api(`/api/studio/${encodeURIComponent(proj.id)}/clips/${b.dataset.del}`, { method: "DELETE" });
       proj.clips = proj.clips.filter((k) => k.id !== b.dataset.del);
       refresh(); renderClips(); renderPeople();
     }));
   }
+
+  // ------------------------------------------------------------ film (fiche de l'accueil Jouer)
+  function renderFilm() {
+    const f = proj.film;
+    $("#st-film-now").innerHTML = f
+      ? `<div class="fp">${f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent(f.wiki)}" alt="">` : ""}</div>
+         <div><b>${esc(f.title)}</b><small>${esc([f.year, f.about].filter(Boolean).join(" · "))}</small>
+         <button class="btn small ghost danger" id="st-film-none">Aucun film</button></div>`
+      : `<p class="hint" style="margin:0">Aucun film pour cette vidéo : elle apparaît dans « Autres scènes ».</p>`;
+    $("#st-film-results").innerHTML = "";
+    const none = $("#st-film-none");
+    if (none) none.onclick = () => chooseFilm(null);
+  }
+  async function chooseFilm(wiki) {
+    $("#st-film-results").innerHTML = `<p class="hint" style="margin:0">${wiki ? "Récupération de la fiche…" : "…"}</p>`;
+    try {
+      const r = await D.api(`/api/studio/${encodeURIComponent(proj.id)}/film`, { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wiki }) });
+      proj.film = r.film; proj.film_checked = true; renderFilm();
+      D.toast(r.film ? `Film : ${r.film.title}` : "Plus de film pour cette vidéo");
+    } catch (e) { $("#st-film-results").innerHTML = ""; D.toast(e.message, 5000); }
+  }
+  async function searchFilm() {
+    const q = $("#st-film-q").value.trim();
+    if (!q) return;
+    $("#st-film-results").innerHTML = `<p class="hint" style="margin:0">Recherche…</p>`;
+    try {
+      const hits = await D.api(`/api/studio/film/search?q=${encodeURIComponent(q)}`);
+      $("#st-film-results").innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}"><b>${esc(h.title)}</b><small>${esc(h.description)}</small></button>`).join("")
+        : `<p class="hint" style="margin:0">Aucun film trouvé.</p>`;
+      $("#st-film-results").querySelectorAll("[data-hit]").forEach((b) => (b.onclick = () => chooseFilm(hits[b.dataset.hit].title)));
+    } catch (e) { $("#st-film-results").innerHTML = ""; D.toast(e.message, 5000); }
+  }
+  $("#st-film-go").onclick = searchFilm;
+  $("#st-film-q").addEventListener("keydown", (e) => { if (e.key === "Enter") searchFilm(); });
 
   // ------------------------------------------------------------ mixage
   function latText() { const v = Number($("#st-lat").value); $("#st-lat-val").textContent = `${v > 0 ? "+" : ""}${v} ms`; }
@@ -1252,19 +1296,75 @@
   }
 
   // ------------------------------------------------------------ onglet Doubler (clients)
+  // Accueil façon Netflix : les scènes rangées par film (fiche Wikipédia trouvée d'après le nom de la scène)
+  let nfPick = null, nfUserPick = false, nfAutoBusy = false;
   async function loadScenes() {
     let list = [];
     try { list = await D.api("/api/studio"); } catch (e) { return; }
     const file = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
-    $("#db-scenes").innerHTML = list.length ? list.map((p, i) => `
+    const groups = new Map();
+    list.forEach((p) => {
+      const key = p.film ? p.film.wiki : "__autres";
+      if (!groups.has(key)) groups.set(key, { key, film: p.film, scenes: [] });
+      groups.get(key).scenes.push(p);
+    });
+    const all = [...groups.values()].sort((a, b) => (a.key === "__autres") - (b.key === "__autres"));
+    if (!all.length) {
+      $("#nf-title").textContent = "Jouer"; $("#nf-meta").textContent = "";
+      $("#nf-synopsis").textContent = "Aucune scène pour l'instant : prépare-en une dans « Préparer », ou ajoute une vidéo sans voix.";
+      $("#nf-play").classList.add("hidden"); $("#nf-poster").innerHTML = ""; $("#nf-bg").style.backgroundImage = "";
+      $("#db-scenes").innerHTML = ""; $("#nf-films-row").classList.add("hidden"); $("#nf-scenes-title").textContent = "";
+      return;
+    }
+    const pick = (nfUserPick && groups.get(nfPick)) || all[0];   // par défaut : le premier vrai film
+    nfPick = pick.key;
+    const posterOf = (g) => { const p = g.scenes.find((x) => x.film && x.film.poster); return p ? file(p, "poster.jpg") : ""; };
+    const nameOf = (g) => g.film ? g.film.title : (g.scenes.length > 1 ? "Autres scènes" : g.scenes[0].title);
+    // en grand : le film choisi
+    const poster = posterOf(pick);
+    $("#nf-bg").style.backgroundImage = poster ? `url("${poster}")` : "";
+    $("#nf-poster").innerHTML = poster ? `<img src="${poster}" alt="">` : `<span>${esc(nameOf(pick))}</span>`;
+    $("#nf-title").textContent = nameOf(pick);
+    const n = pick.scenes.length;
+    $("#nf-meta").innerHTML = [pick.film && pick.film.year ? `<b>${esc(pick.film.year)}</b>` : "", `${n} scène${n > 1 ? "s" : ""} à jouer`,
+      pick.film && pick.film.about ? esc(pick.film.about.replace(/,?\s*sorti en \d{4}/, "")) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+    $("#nf-synopsis").textContent = pick.film && pick.film.synopsis ? pick.film.synopsis : "Choisis une scène, mets ton casque : la bande défile, à toi de jouer.";
+    $("#nf-play").classList.remove("hidden");
+    $("#nf-play").onclick = () => open(pick.scenes[0].id, { client: true });
+    $("#nf-play").lastChild.textContent = n > 1 ? "Jouer la première scène" : "Jouer la scène";
+    // ses scènes
+    $("#nf-scenes-title").textContent = pick.film ? `Les scènes de ${pick.film.title}` : "Scènes";
+    $("#db-scenes").innerHTML = pick.scenes.map((p, i) => `
       <button class="scene-card" data-dub="${i}" title="Jouer cette scène">
         <div class="poster"><video muted playsinline preload="metadata" src="${file(p, "ambiance.mp4")}#t=4"></video>
           <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
           <span class="dur">${fmt(p.duration)}</span></div>
         <div class="sc-meta"><b>${esc(p.title)}</b>
           <small>${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
-      </button>`).join("") : `<div class="empty-scenes">Aucune scène pour l'instant.<br><small>Prépare-en une dans « Préparer », ou ajoute une vidéo sans voix avec « Ajouter une scène ».</small></div>`;
-    $("#db-scenes").querySelectorAll("[data-dub]").forEach((b) => (b.onclick = () => open(list[b.dataset.dub].id, { client: true })));
+      </button>`).join("");
+    $("#db-scenes").querySelectorAll("[data-dub]").forEach((b) => (b.onclick = () => open(pick.scenes[b.dataset.dub].id, { client: true })));
+    // tous les films
+    $("#nf-films-row").classList.toggle("hidden", all.length < 2);
+    $("#nf-films").innerHTML = all.map((g) => {
+      const pp = posterOf(g);
+      return `<button class="nf-film${g.key === pick.key ? " on" : ""}" data-film="${esc(g.key)}" title="${esc(nameOf(g))}">
+        <div class="pp">${pp ? `<img src="${pp}" alt="">` : `<span class="ph">${esc(nameOf(g))}</span>`}</div>
+        <small>${esc(nameOf(g))}${g.film && g.film.year ? ` · ${esc(g.film.year)}` : ""}</small></button>`;
+    }).join("");
+    $("#nf-films").querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => {
+      nfPick = b.dataset.film; nfUserPick = true; loadScenes(); $("#nf-hero").scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    // fiches pas encore cherchées : une à la fois (Wikipédia), puis on réaffiche
+    const todo = list.filter((p) => !p.film_checked);
+    if (todo.length && !nfAutoBusy) {
+      nfAutoBusy = true;
+      let found = false;
+      for (const p of todo) {
+        try { const r = await D.post(`/api/studio/${encodeURIComponent(p.id)}/film/auto`); if (r.film) found = true; } catch {}
+      }
+      nfAutoBusy = false;
+      if (found && !$("#db-home").classList.contains("hidden")) loadScenes();
+    }
   }
   const DROP_SUB = "";
   async function importScene(f) {
@@ -1336,6 +1436,14 @@
       if (!card.classList.contains("folded")) setTimeout(resize, 30);
     });
   });
+
+  // Barre du haut : transparente sur l'affiche, noire dès qu'on fait défiler (comme Netflix)
+  const navBar = document.querySelector("nav.tabs");
+  const navSolid = () => navBar.classList.toggle("solid", window.scrollY > 40 || !document.querySelector("#v-dub.on") || !$("#db-home") || $("#db-home").classList.contains("hidden"));
+  window.addEventListener("scroll", navSolid, { passive: true });
+  document.querySelectorAll("nav.tabs [data-view]").forEach((b) => b.addEventListener("click", () => setTimeout(navSolid, 0)));
+  new MutationObserver(navSolid).observe($("#db-home"), { attributes: true, attributeFilter: ["class"] });
+  navSolid();
 
   // ------------------------------------------------------------ démarrage
   document.querySelector('[data-view="v-studio"]').addEventListener("click", () => { loadProjects(); setTimeout(resize, 50); });

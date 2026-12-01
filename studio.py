@@ -23,6 +23,7 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse
 
 import api as engine
+import films
 import studio_core as core
 from core.utils.config_utils import load_key_or, update_key
 from core.utils.models import _2_CLEANED_CHUNKS, _BACKGROUND_AUDIO_FILE, _VOCAL_AUDIO_FILE
@@ -184,8 +185,56 @@ def projects():
                 meta = read(path, "meta.json", {})
                 items.append({"id": path.name, "title": meta.get("title", path.name), "created": meta.get("created", 0),
                               "duration": meta.get("duration"), "speakers": len(meta.get("speakers", [])) or 1,
-                              "finals": _finals(path), "clips": len(read(path, "clips.json", []))})
+                              "finals": _finals(path), "clips": len(read(path, "clips.json", [])),
+                              "film": meta.get("film"), "film_checked": bool(meta.get("film_checked"))})
     return sorted(items, key=lambda item: item["created"], reverse=True)
+
+
+# ------------------------------------------------------------------ film de la scène (accueil façon Netflix)
+
+@router.get("/film/search")
+def film_search(q: str):
+    try:
+        return films.search(q.strip(), 6) if q.strip() else []
+    except Exception as exc:
+        raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
+
+
+def _set_film(path: Path, wiki: str | None, manual: bool):
+    film = films.fetch(wiki, path) if wiki else None
+    with lock:
+        meta = read(path, "meta.json", {})
+        meta["film"], meta["film_checked"] = film, True
+        if manual:
+            meta["film_manual"] = True
+        write(path, "meta.json", meta)
+    if not film:
+        (path / "poster.jpg").unlink(missing_ok=True)
+    return film
+
+
+@router.post("/{project_id}/film/auto")
+def film_auto(project_id: str):
+    """Devine le film d'après le nom de la scène (une seule fois par scène, sauf si on l'a choisi à la main)."""
+    path = project(project_id)
+    meta = read(path, "meta.json", {})
+    if meta.get("film_checked") or meta.get("film_manual"):
+        return {"film": meta.get("film")}
+    try:
+        wiki = films.guess(meta.get("title") or project_id)
+        return {"film": _set_film(path, wiki, manual=False)}
+    except Exception as exc:   # pas d'internet : on réessaiera plus tard
+        return {"film": None, "error": str(exc)}
+
+
+@router.put("/{project_id}/film")
+def film_set(project_id: str, data: dict = Body(...)):
+    """Film choisi à la main dans Préparer (titre de la page Wikipédia), ou aucun."""
+    path = project(project_id)
+    try:
+        return {"film": _set_film(path, (data.get("wiki") or "").strip() or None, manual=True)}
+    except Exception as exc:
+        raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
 
 
 @router.get("/{project_id}")
