@@ -395,6 +395,10 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
   #st-editor > #st-back, #st-editor > #st-title, #st-editor > .notice { grid-column: 1 / -1; justify-self: start; }
   #st-editor > .st-top { grid-column: 1 / -1; }
   #st-editor > .stage { grid-column: 1; grid-row: span 8; position: sticky; top: 16px; }
+  #st-editor.client:not(.hidden) { grid-template-columns: minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+  #st-editor.client > * { grid-column: 1; }
+  #st-editor.client > .stage { grid-row: auto; position: static; }
+  #st-editor.client .screen video { max-height: max(200px, calc(100vh - var(--band-h, 130px) - 290px)); }   /* tout tient à l'écran, commandes comprises */
   /* Mode ciné (Préparer) : la vidéo sur toute la largeur, les cartes en dessous sur deux colonnes */
   #st-editor.cine:not(.hidden):not(.client) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #st-editor.cine:not(.client) > * { grid-column: auto; }
@@ -472,6 +476,17 @@ nav.tabs button { position: relative; }
 #st-editor.client .studio-only, #st-editor.imported .orig-only { display: none !important; }
 #st-editor.client .line textarea { pointer-events: none; }
 #st-editor.client .pro-only { display: none !important; }
+/* Jouer (clients) : une seule colonne, centrée sur la scène ; ni liste de texte ni liste de prises (la bande suffit) */
+#st-editor.client .text-card, #st-editor.client .clips-card { display: none !important; }
+#st-editor.client .who.solo { display: none; }
+#st-editor.client .who { justify-content: center; margin-top: 12px; }
+#st-editor.client .controls { justify-content: center; }
+#st-editor.client .ctl-main { flex: 0 1 auto; }
+#st-editor.client .ctl-side { margin-left: 0; }
+#st-editor.client .ctl-side::before { content: ""; width: 1px; height: 28px; background: var(--line); margin: 0 6px; }
+#st-editor.client .seek { margin-top: 12px; }
+#st-editor.client > #st-title { display: none; }   /* le nom de la scène est dans la barre du haut, pour garder la place à la vidéo */
+.st-scene-name { align-self: center; font-size: 18px; font-weight: 650; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
 #st-editor:not(.client) .client-only { display: none !important; }   /* Préparer : on vérifie, on n'enregistre pas */
 /* Préparer : cartes repliables par leur titre */
 #st-editor:not(.client) .card.foldable > h2 { cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; }

@@ -210,6 +210,7 @@
     if (!client) $("#st-home").classList.add("hidden");   // une scène ouverte dans Jouer ne vide pas la page Préparer
     $("#st-editor").classList.remove("hidden");
     $("#st-title").textContent = proj.title;
+    $("#st-scene-name").textContent = proj.title;
     video.src = url("ambiance.mp4");
     vocals.src = url("vocals.m4a");
     who = proj.speakers[0].id;
@@ -245,6 +246,7 @@
     $("#st-who").innerHTML = proj.speakers.map((s) =>
       `<button class="chip ${s.id === who ? "on" : ""}" style="--c:${s.color}" data-sp="${s.id}"><i></i>${esc(s.name)}</button>`).join("");
     $("#st-who").querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => { who = Number(b.dataset.sp); renderWho(); }));
+    $(".who").classList.toggle("solo", proj.speakers.length < 2);   // Jouer : un seul personnage, pas de choix à faire
   }
 
   // ------------------------------------------------------------ bande rythmo
@@ -855,6 +857,7 @@
 
   // ------------------------------------------------------------ prises
   function renderClips() {
+    $("#st-export-quick").classList.toggle("hidden", !proj.clips.length);   // Jouer : l'export dès qu'il y a une prise
     if (!proj.clips.length) {
       $("#st-clips").innerHTML = `<p class="hint" style="margin:0">Aucune prise. Choisis qui tu doubles, place-toi avant sa réplique (⏭) et appuie sur Enregistrer.</p>`;
       return;
@@ -943,7 +946,7 @@
     const btn = $("#st-export-mp4");
     if (btn.disabled) return;
     if (!proj.clips.length) { D.toast("Enregistre au moins une prise avant d'exporter.", 4000); return; }
-    btn.disabled = true; btn.textContent = "Création de la vidéo…";
+    btn.disabled = true; btn.textContent = "Création de la vidéo…"; $("#st-export-quick").disabled = true;
     takeDone("busy", "Création de la vidéo MP4…", "Quelques secondes, ne ferme pas l'appli");
     stopAll();
     try {
@@ -957,9 +960,10 @@
       takeDone("busy", "✓ Vidéo exportée", "Elle est dans ton dossier Téléchargements, et dans la Bibliothèque");
       doneTimer = setTimeout(hideDone, 7000);
     } catch (e) { takeDone("bad", "L'export a échoué", e.message); }
-    btn.disabled = false; btn.textContent = "⬇ Exporter la vidéo (MP4)";
+    btn.disabled = false; btn.textContent = "⬇ Exporter la vidéo (MP4)"; $("#st-export-quick").disabled = false;
   }
   $("#st-export-mp4").onclick = exportMp4;
+  $("#st-export-quick").onclick = exportMp4;
 
   function renderFinals() {
     $("#st-finals").classList.toggle("hidden", !proj.finals.length);

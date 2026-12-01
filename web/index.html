@@ -175,6 +175,7 @@
     <div id="st-editor" class="hidden">
       <div class="st-top" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <button class="btn small ghost" id="st-back">← Vidéos</button>
+        <b class="client-only st-scene-name" id="st-scene-name"></b>
         <button class="btn small st-save studio-only" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button>
         <a class="btn small ghost studio-only" id="st-export" title="Le MP4 sans les voix, avec sa bande rythmo, à ajouter dans l'onglet Jouer">⬇ Exporter la scène (pour Jouer)</a></div>
       <h1 id="st-title" style="font-size:24px"></h1>
@@ -224,6 +225,7 @@
           <div class="ctl-side">
             <button class="btn ctl icon ghost pro-only" id="st-intro-go" title="Voir la présentation des personnages">🎭</button>
             <button class="btn ctl icon ghost pro-only" id="st-cine" title="Mode ciné : la vidéo en grand">▭</button>
+            <button class="btn ctl client-only hidden" id="st-export-quick" title="La vidéo avec vos voix, à lire dans VLC ou n'importe quel lecteur">⬇ Exporter la vidéo</button>
             <button class="btn ctl icon ghost" id="st-tv-go" title="Plein écran (télé)">⛶</button>
           </div>
         </div>
@@ -263,7 +265,7 @@
         <div class="status hidden" id="st-recount-status"></div>
       </div>
 
-      <div class="glass card">
+      <div class="glass card clips-card">
         <h2>Prises</h2>
         <div id="st-clips"></div>
         <button class="btn primary" id="st-export-mp4" style="margin-top:12px">⬇ Exporter la vidéo (MP4)</button>
