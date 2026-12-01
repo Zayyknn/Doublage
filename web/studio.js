@@ -263,6 +263,24 @@
   window.addEventListener("resize", resize);
   document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
   $("#st-tv-go").onclick = () => $("#st-tv").requestFullscreen().catch(() => D.toast("Plein écran refusé par le navigateur"));
+  // Commandes du plein écran : chaque bouton relaie celui d'en dessous (même état, mêmes actions)
+  const tvBar = $("#st-tvbar");
+  tvBar.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => $(b.dataset.k).click()));
+  $("#st-tv-exit").onclick = () => document.exitFullscreen().catch(() => {});
+  function tvBarSync() {
+    tvBar.querySelectorAll("[data-k]").forEach((b) => {
+      const src = $(b.dataset.k);
+      b.classList.toggle("hidden", src.classList.contains("hidden"));
+      if (b.dataset.k === "#st-pause") b.textContent = src.textContent;
+    });
+  }
+  let tvIdle = 0;
+  function tvWake() {
+    tvBar.classList.remove("fade"); clearTimeout(tvIdle);
+    tvIdle = setTimeout(() => { if (mode !== "idle") tvBar.classList.add("fade"); }, 2500);
+  }
+  $("#st-tv").addEventListener("mousemove", tvWake);
+  document.addEventListener("fullscreenchange", () => { tvBarSync(); tvWake(); });
 
   function clock() {
     if (mode === "countdown") return recFrom + Math.min(0, (performance.now() - countdownEnd) / 1000);
@@ -419,6 +437,7 @@
     $("#st-pause").classList.toggle("hidden", !(mode === "play" || mode === "orig"));  // pas de pause pendant une prise
     $("#st-pause").textContent = "⏸ Pause";
     ["#st-orig", "#st-play", "#st-record", "#st-prev", "#st-next"].forEach((s) => $(s).classList.toggle("hidden", busy));
+    tvBarSync(); tvWake();
   }
   function swapSource(name) {
     const t = video.currentTime || 0;
@@ -548,8 +567,17 @@
   $("#st-pause").onclick = togglePause;
   document.addEventListener("keydown", (e) => {   // barre d'espace : pause / reprise (pas pendant qu'on tape un texte)
     if (e.code !== "Space" || !proj || $("#st-editor").classList.contains("hidden")) return;
-    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement.tagName)) return;
+    const tag = document.activeElement.tagName;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    // espace = fin de la prise, même si un bouton a le focus (sinon l'espace « cliquerait » ce bouton)
+    if (mode === "record" || mode === "countdown" || mode === "intro") { e.preventDefault(); stopAll(); return; }
+    if (tag === "BUTTON") return;
     if (mode === "play" || mode === "orig") { e.preventDefault(); togglePause(); }
+  });
+  document.addEventListener("keydown", (e) => {   // touche R : lancer une prise (pratique en plein écran télé)
+    if (e.key.toLowerCase() !== "r" || e.ctrlKey || e.metaKey || e.altKey || !proj || $("#st-editor").classList.contains("hidden")) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    if (mode === "idle") { e.preventDefault(); $("#st-record").click(); }
   });
   video.addEventListener("ended", () => stopAll());
 
@@ -961,6 +989,7 @@
   // ------------------------------------------------------------ micro et caméra
   const PREF = "studio-devices";
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } })();
+  if (!prefs.cornerV2) { prefs.cornerV2 = 1; if (prefs.corner === "br") delete prefs.corner; }   // 1.x : la caméra passe en haut à droite par défaut
   const keepPrefs = () => { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch {} };
   const devWarn = (text) => { $("#st-dev-warn").textContent = text || ""; $("#st-dev-warn").classList.toggle("hidden", !text); };
   let meterCtx = null, meterSrc = null, meterRaf = 0;
@@ -1038,7 +1067,7 @@
   let cam = null;
   const camBox = $("#st-cam-box");
   function camLook() {
-    camBox.className = "cam " + (prefs.corner || "br") + ($("#st-cam-mirror").checked ? " mirror" : "") + (cam ? "" : " hidden");
+    camBox.className = "cam " + (prefs.corner || "tr") + ($("#st-cam-mirror").checked ? " mirror" : "") + (cam ? "" : " hidden");
     camBox.style.setProperty("--cam-w", (prefs.size || 24) + "%");
   }
   // Fenêtre de l'appli Mac installée avant la 1.5.4 : pas d'autorisation caméra dans l'application, et macOS la
@@ -1081,7 +1110,7 @@
   $("#st-cam-size").addEventListener("input", (e) => { prefs.size = Number(e.target.value); keepPrefs(); camLook(); });
   $("#st-cam-move").onclick = () => {
     const order = ["br", "bl", "tl", "tr"];
-    prefs.corner = order[(order.indexOf(prefs.corner || "br") + 1) % 4]; keepPrefs(); camLook();
+    prefs.corner = order[(order.indexOf(prefs.corner || "tr") + 1) % 4]; keepPrefs(); camLook();
   };
   $("#st-cam-mirror").checked = prefs.mirror !== false;
   $("#st-cam-size").value = prefs.size || 24;

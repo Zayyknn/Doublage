@@ -199,6 +199,15 @@
             <div class="rec-dot hidden" id="st-rec"><i></i>REC</div>
             <div class="cam hidden" id="st-cam-box"><video id="st-cam" playsinline muted autoplay></video>
               <button class="cam-btn" id="st-cam-move" title="Changer de coin">⤡</button></div>
+            <div class="tv-bar" id="st-tvbar">
+              <button class="btn small icon" data-k="#st-prev" title="Réplique précédente">⏮</button>
+              <button class="btn small" data-k="#st-play" title="Écouter">▶ Écouter</button>
+              <button class="btn rec" data-k="#st-record" title="Enregistrer (touche R)"><i></i>Enregistrer</button>
+              <button class="btn small icon" data-k="#st-next" title="Réplique suivante">⏭</button>
+              <button class="btn hidden" data-k="#st-pause" title="Pause (barre d'espace)">⏸ Pause</button>
+              <button class="btn danger hidden" data-k="#st-stop" title="Stop (barre d'espace)">■ Stop</button>
+              <button class="btn small ghost" id="st-tv-exit" title="Quitter le plein écran (Échap)">✕</button>
+            </div>
           </div>
           <canvas id="st-band" class="band"></canvas>
         </div>
