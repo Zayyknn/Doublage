@@ -199,7 +199,7 @@
     proj.speakers.forEach((s) => (s.color = PALETTE[s.id % PALETTE.length]));
     pool.forEach((a) => a.pause()); pool.clear();
     portraits = new Map(); grabPortraits(proj);
-    $("#st-home").classList.add("hidden");
+    if (!client) $("#st-home").classList.add("hidden");   // une scène ouverte dans Jouer ne vide pas la page Préparer
     $("#st-editor").classList.remove("hidden");
     $("#st-title").textContent = proj.title;
     video.src = url("ambiance.mp4");
@@ -1211,11 +1211,14 @@
     if (!client || editor.classList.contains("hidden")) { $("#db-home").classList.remove("hidden"); loadScenes(); }
   });
   document.querySelector('[data-view="v-studio"]').addEventListener("click", () => {
-    if (client && !editor.classList.contains("hidden")) {
-      closeEditor(); client = false;
+    if (client) {   // l'éditeur était dans Jouer : on le referme et on revient à la liste des vidéos de Préparer
+      if (!editor.classList.contains("hidden")) closeEditor();
+      client = false;
+      editor.classList.add("hidden");
       editor.classList.remove("client", "imported");
       $("#v-studio").appendChild(editor);
     }
+    if (editor.classList.contains("hidden")) $("#st-home").classList.remove("hidden");
   });
   loadScenes();
 
