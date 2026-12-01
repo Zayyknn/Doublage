@@ -279,7 +279,7 @@ nav.tabs button.on { color: var(--text); background: var(--glass-strong); }
 @keyframes slide { from { opacity: 0; transform: skewX(-9deg) translateY(40%); } }
 #st-tv:fullscreen { display: flex; flex-direction: column; background: #000; }
 #st-tv:fullscreen .screen { flex: 1; border-radius: 0; display: flex; }
-#st-tv:fullscreen .screen video { width: 100%; height: 100%; aspect-ratio: auto; }
+#st-tv:fullscreen .screen video, #st-editor #st-tv:fullscreen .screen video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }   /* la scène remplit l'écran télé */
 #st-tv:fullscreen .band { margin: 0; border-radius: 0; border: 0; }
 /* plein écran télé : les commandes en surimpression, en haut au centre ; elles s'effacent pendant une prise si la souris ne bouge pas */
 .tv-bar { display: none; }
@@ -316,6 +316,16 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 .person small { color: var(--faint); font-size: 12px; white-space: nowrap; }
 .person .btn.icon { min-width: 36px; padding: 6px 8px; }
 .person .btn.picked { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
+.person .pic { flex: none; width: 88px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; padding: 0; cursor: pointer;
+  border: 2px solid var(--c); background: rgba(255,255,255,.06); color: #fff; font-size: 20px; display: grid; place-items: center; }
+.person .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.person .pic:hover { filter: brightness(1.15); }
+.person .who-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.person .who-col input { width: 100%; }
+.person .who-col small a { color: var(--c); }
+.person .in-intro { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--faint); cursor: pointer; }
+.person .in-intro input { width: 18px; height: 18px; accent-color: var(--c); }
+.person.off .pic { opacity: .35; }
 .recount { display: flex; gap: 8px; margin-top: 12px; }
 .recount select { flex: 1; padding: 9px 36px 9px 12px; border-radius: 11px; }
 .clip { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; border-bottom: 1px solid var(--line); }

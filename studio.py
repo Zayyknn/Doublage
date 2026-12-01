@@ -200,6 +200,17 @@ def get_project(project_id: str):
             "finals": _finals(path), "job": jobs.get(project_id)}
 
 
+def _speaker_extra(s: dict) -> dict:
+    """Réglages de présentation d'une personne : image choisie à la main (seconde de la vidéo), et « pas dans la
+    présentation » (intro: False ; absent = elle y est)."""
+    extra = {}
+    if isinstance(s.get("portrait"), (int, float)) and not isinstance(s.get("portrait"), bool):
+        extra["portrait"] = round(float(s["portrait"]), 2)
+    if s.get("intro") is False:
+        extra["intro"] = False
+    return extra
+
+
 @router.put("/{project_id}")
 def update_project(project_id: str, data: dict = Body(...)):
     """Texte corrigé, réplique donnée à une autre personne, noms, réglages du mixage."""
@@ -215,8 +226,7 @@ def update_project(project_id: str, data: dict = Body(...)):
         if "speakers" in data:
             meta["speakers"] = [{"id": int(s["id"]), "name": str(s["name"]).strip()[:30] or f"Personne {int(s['id']) + 1}",
                                  "color": core.COLORS[int(s["id"]) % len(core.COLORS)],
-                                 # image de présentation choisie à la main (seconde de la vidéo)
-                                 **({"portrait": round(float(s["portrait"]), 2)} if isinstance(s.get("portrait"), (int, float)) else {})}
+                                 **_speaker_extra(s)}
                                 for s in data["speakers"]]
         if "latency_ms" in data:
             meta["latency_ms"] = max(-1000, min(1000, int(data["latency_ms"])))
@@ -305,7 +315,7 @@ def export_scene(project_id: str):
     path = project(project_id)
     meta = read(path, "meta.json", {})
     scene = {"v": 1, "title": meta.get("title", project_id), "words": read(path, "words.json", []),
-             "speakers": [{k: s[k] for k in ("id", "name", "portrait") if k in s} for s in meta.get("speakers", [])],
+             "speakers": [{k: s[k] for k in ("id", "name", "portrait", "intro") if k in s} for s in meta.get("speakers", [])],
              "latency_ms": meta.get("latency_ms", 0)}
     title = re.sub(r"[^\w .()'-]", "", str(scene["title"])).strip() or "scene"
     out = path / ".export.mp4"
@@ -376,7 +386,7 @@ def import_scene(data: dict = Body(...)):
         if scene.get("speakers"):
             speakers = [{"id": int(s["id"]), "name": str(s.get("name") or f"Personne {int(s['id']) + 1}")[:30],
                          "color": core.COLORS[int(s["id"]) % len(core.COLORS)],
-                         **({"portrait": float(s["portrait"])} if isinstance(s.get("portrait"), (int, float)) else {})}
+                         **_speaker_extra(s)}
                         for s in scene["speakers"]]
     write(project_dir, "words.json", words)
     write(project_dir, "clips.json", [])

@@ -366,6 +366,12 @@ def run_webview():
         def open_browser(self):
             webbrowser.open(URL)
 
+        def fullscreen(self, on):
+            # « Plein écran (télé) » : sans ça, seule la page passe en plein écran et la barre des tâches reste visible
+            if bool(on) != state.get("full", False):
+                state["full"] = bool(on)
+                state["window"].toggle_fullscreen()
+
     window = webview.create_window(APP, html=splash, js_api=Api(), width=1180, height=860, min_size=(380, 600),
                                    background_color="#07080d", text_select=True)
     state["window"] = window

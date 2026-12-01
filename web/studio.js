@@ -280,7 +280,12 @@
     tvIdle = setTimeout(() => { if (mode !== "idle") tvBar.classList.add("fade"); }, 2500);
   }
   $("#st-tv").addEventListener("mousemove", tvWake);
-  document.addEventListener("fullscreenchange", () => { tvBarSync(); tvWake(); });
+  document.addEventListener("fullscreenchange", () => {
+    tvBarSync(); tvWake();
+    // fenêtre de l'appli (1.5.7+) : la fenêtre entière passe en plein écran, barre des tâches comprise
+    const api = window.pywebview && window.pywebview.api;
+    if (api && typeof api.fullscreen === "function") api.fullscreen(!!document.fullscreenElement);
+  });
 
   function clock() {
     if (mode === "countdown") return recFrom + Math.min(0, (performance.now() - countdownEnd) / 1000);
@@ -490,7 +495,7 @@
     });
     const shots = [];
     const v = document.createElement("video");
-    v.muted = true; v.preload = "auto"; v.src = url("original.mp4");
+    v.muted = true; v.preload = "auto"; v.src = url(p.imported ? "ambiance.mp4" : "original.mp4");   // scène importée : pas d'original
     const thumb = document.createElement("canvas"); thumb.width = 32; thumb.height = 18;
     const tctx = thumb.getContext("2d", { willReadFrequently: true });
     const dist = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return d / (a.length * 0.75 * 255); };
@@ -512,7 +517,7 @@
     };
     const next = () => {
       if (proj !== p) return;
-      if (!todo.length) { v.removeAttribute("src"); v.load(); choose(); return; }
+      if (!todo.length) { v.removeAttribute("src"); v.load(); choose(); if (proj === p) renderPeople(); return; }
       const job = todo.shift();
       v.addEventListener("seeked", () => {
         const c = document.createElement("canvas");
@@ -542,20 +547,22 @@
   function intro() {            // résout true quand la présentation est finie, false si on l'a arrêtée
     const box = $("#st-intro"), logo = box.querySelector(".intro-logo"), cast = box.querySelector(".intro-cast");
     cast.querySelector("h2").textContent = proj.title.replace(/\s+\d{1,2}-\d{1,2}\s+\d{1,2}h\d{2}$/, "");
-    cast.querySelector(".cast").style.setProperty("--n", proj.speakers.length);
-    cast.querySelector(".cast").innerHTML = proj.speakers.map((s, i) =>
+    const shown = proj.speakers.filter((s) => s.intro !== false);   // décochées dans « Personnages et présentation »
+    cast.querySelector(".cast").style.setProperty("--n", Math.max(1, shown.length));
+    cast.querySelector(".cast").innerHTML = shown.map((s, i) =>
       `<div style="--c:${s.color};--i:${i}">${portraits.has(s.id) ? `<img src="${portraits.get(s.id)}" alt="">` : ""}<b>${esc(s.name)}</b></div>`).join("");
     box.classList.remove("hidden"); logo.classList.remove("hidden"); cast.classList.add("hidden");
     return new Promise((ok) => {
       const timers = [];
       const finish = (result) => { timers.forEach(clearTimeout); box.classList.add("hidden"); box.onclick = null; introDone = null; ok(result); };
       introDone = finish;
-      timers.push(setTimeout(() => { logo.classList.add("hidden"); cast.classList.remove("hidden"); fitCastNames(); }, 2000));
-      timers.push(setTimeout(() => finish(true), 2000 + 1500 + proj.speakers.length * 700));
+      if (shown.length) timers.push(setTimeout(() => { logo.classList.add("hidden"); cast.classList.remove("hidden"); fitCastNames(); }, 2000));
+      timers.push(setTimeout(() => finish(true), shown.length ? 2000 + 1500 + shown.length * 700 : 2200));
       box.onclick = () => finish(true);
     });
   }
   $("#st-intro-go").onclick = async () => { stopAll(); mode = "intro"; buttons(); await intro(); if (mode === "intro") { mode = "idle"; buttons(); } };
+  $("#st-intro-preview").onclick = () => { $("#st-tv").scrollIntoView({ behavior: "smooth", block: "center" }); $("#st-intro-go").click(); };
   $("#st-orig").onclick = () => play("orig");
   $("#st-play").onclick = () => play("play");
   $("#st-stop").onclick = () => stopAll();
@@ -667,10 +674,12 @@
   function renderPeople() {
     $("#st-people").innerHTML = proj.speakers.map((s) => {
       const n = lines.filter((l) => l.sp === s.id).length, c = proj.clips.filter((k) => k.sp === s.id).length;
-      return `<div class="person" style="--c:${s.color}"><i></i><input type="text" value="${esc(s.name)}" data-sp="${s.id}" maxlength="30">
-        <small>${n} réplique${n > 1 ? "s" : ""} · ${c} prise${c > 1 ? "s" : ""}</small>
-        <button class="btn small icon ghost${typeof s.portrait === "number" ? " picked" : ""}" data-portrait="${s.id}"
-          title="Image de présentation : prendre l'image affichée en ce moment dans la vidéo">📷</button></div>`;
+      const img = portraits.get(s.id);
+      return `<div class="person${s.intro === false ? " off" : ""}" style="--c:${s.color}">
+        <button class="pic" data-portrait="${s.id}" title="Prendre l'image affichée en ce moment dans la vidéo">${img ? `<img src="${img}" alt="">` : "<span>📷</span>"}</button>
+        <div class="who-col"><input type="text" value="${esc(s.name)}" data-sp="${s.id}" maxlength="30">
+          <small>${n} réplique${n > 1 ? "s" : ""} · ${c} prise${c > 1 ? "s" : ""}${typeof s.portrait === "number" ? ` · image à ${fmt(s.portrait)} <a href="#" data-auto="${s.id}">auto</a>` : " · image auto"}</small></div>
+        <label class="in-intro" title="Montrer ce personnage dans la présentation"><input type="checkbox" data-intro="${s.id}"${s.intro === false ? "" : " checked"}><span>Présentation</span></label></div>`;
     }).join("");
     $("#st-people").querySelectorAll("[data-portrait]").forEach((b) => (b.onclick = async () => {
       const s = speaker(Number(b.dataset.portrait));
@@ -679,7 +688,19 @@
       portraits = new Map(); grabPortraits(proj); renderPeople();
       D.toast(`Image de ${s.name} : celle de ${fmt(s.portrait)}`);
     }));
-    $("#st-people").querySelectorAll("input").forEach((el) => el.addEventListener("change", async () => {
+    $("#st-people").querySelectorAll("[data-auto]").forEach((a) => (a.onclick = async (e) => {
+      e.preventDefault();
+      delete speaker(Number(a.dataset.auto)).portrait;
+      await save({ speakers: proj.speakers });
+      portraits = new Map(); grabPortraits(proj); renderPeople();
+    }));
+    $("#st-people").querySelectorAll("[data-intro]").forEach((el) => el.addEventListener("change", async () => {
+      const s = speaker(Number(el.dataset.intro));
+      if (el.checked) delete s.intro; else s.intro = false;
+      await save({ speakers: proj.speakers });
+      renderPeople();
+    }));
+    $("#st-people").querySelectorAll("input[data-sp]").forEach((el) => el.addEventListener("change", async () => {
       speaker(Number(el.dataset.sp)).name = el.value.trim() || `Personne ${Number(el.dataset.sp) + 1}`;
       await save({ speakers: proj.speakers });
       renderWho(); renderLines(); renderClips();
