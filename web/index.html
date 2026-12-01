@@ -190,6 +190,9 @@
               <div class="intro-cast hidden"><h2></h2><div class="cast"></div></div>
             </div>
             <div class="rec-dot hidden" id="st-rec"><i></i>REC</div>
+            <div class="take-done hidden" id="st-done"><b id="st-done-title">✓ Prise enregistrée</b><small id="st-done-sub"></small>
+              <div class="btns"><button class="btn small" id="st-done-play">▶ Réécouter</button><button class="btn small" id="st-done-redo">↺ Refaire</button>
+                <button class="btn small primary" id="st-done-export">⬇ Exporter en MP4</button><button class="btn small ghost icon" id="st-done-close" title="Fermer">✕</button></div></div>
             <div class="cam hidden" id="st-cam-box"><video id="st-cam" playsinline muted autoplay></video>
               <button class="cam-btn" id="st-cam-move" title="Changer de coin">⤡</button></div>
             <div class="tv-bar" id="st-tvbar">
@@ -210,7 +213,7 @@
 
         <div class="transport">
           <button class="btn small icon" id="st-prev" title="Réplique précédente">⏮</button>
-          <button class="btn small orig-only" id="st-orig" title="La scène d'origine, pour apprendre le rythme">▶ Original</button>
+          <button class="btn small orig-only pro-only" id="st-orig" title="La scène d'origine, pour apprendre le rythme">▶ Original</button>
           <button class="btn small" id="st-play" title="Sans les voix d'origine, avec vos prises">▶ Écouter</button>
           <button class="btn small icon" id="st-next" title="Réplique suivante">⏭</button>
           <button class="btn rec" id="st-record"><i></i>Enregistrer</button>
@@ -218,17 +221,17 @@
           <button class="btn danger hidden" id="st-stop">■ Stop</button>
         </div>
         <div class="btns" style="margin-top:8px">
-          <button class="btn small ghost" id="st-intro-go">Présentation des personnages</button>
+          <button class="btn small ghost pro-only" id="st-intro-go">Présentation des personnages</button>
           <button class="btn small ghost" id="st-tv-go">⛶ Plein écran (télé)</button>
         </div>
-        <label class="toggle" style="margin-top:6px"><span>Présentation au début<small>Logo puis les personnages quand on part du début de la vidéo</small></span>
+        <label class="toggle pro-only" style="margin-top:6px"><span>Présentation au début<small>Logo puis les personnages quand on part du début de la vidéo</small></span>
           <span class="switch"><input type="checkbox" id="st-intro-auto" checked><i></i></span></label>
-        <label class="toggle orig-only" style="margin-top:6px"><span>Voix d'origine en fond<small>Un guide discret dans tes écouteurs pendant que tu enregistres</small></span>
+        <label class="toggle orig-only pro-only" style="margin-top:6px"><span>Voix d'origine en fond<small>Un guide discret dans tes écouteurs pendant que tu enregistres</small></span>
           <span class="switch"><input type="checkbox" id="st-guide"><i></i></span></label>
-        <p class="hint" style="text-align:center;margin:4px 0 0">L'enregistrement part de l'endroit où tu es. Mets des écouteurs.</p>
+        <p class="hint pro-only" style="text-align:center;margin:4px 0 0">L'enregistrement part de l'endroit où tu es. Mets des écouteurs.</p>
       </div>
 
-      <div class="glass card devices">
+      <div class="glass card devices pro-only">
         <h2>Micro et caméra</h2>
         <label class="field"><span>Micro</span><select id="st-mic"><option value="">Micro par défaut</option></select></label>
         <div class="meter" title="Niveau du micro"><i id="st-meter"></i></div>
@@ -245,7 +248,7 @@
         <h2>Texte</h2>
         <p class="hint studio-only" style="margin-top:0">Prépare ta vidéo : corrige les mots ou change le personnage, la bande suit tout de suite. Sur la bande, chaque personnage a sa ligne : glisse un mot sur la ligne d'un autre personnage pour le lui donner. Maj + glisser emmène la fin de sa phrase ; glisser l'étiquette du personnage déplace toute la réplique.</p>
         <div class="lines" id="st-lines"></div>
-        <div class="btns" style="margin-top:12px"><button class="btn small st-save" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button><button class="btn small ghost danger studio-only" id="st-delete">Supprimer la vidéo</button></div>
+        <div class="btns pro-only" style="margin-top:12px"><button class="btn small st-save" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button><button class="btn small ghost danger studio-only" id="st-delete">Supprimer la vidéo</button></div>
       </div>
 
       <div class="glass card studio-only">
@@ -265,9 +268,10 @@
       <div class="glass card">
         <h2>Prises</h2>
         <div id="st-clips"></div>
+        <button class="btn primary" id="st-export-mp4" style="margin-top:12px">⬇ Exporter la vidéo (MP4)</button>
       </div>
 
-      <div class="glass card">
+      <div class="glass card pro-only">
         <h2>Mixage</h2>
         <div class="sep-row studio-only"><span id="st-sep-info">Retrait des voix</span>
           <button class="btn small" id="st-sep-go">Refaire le retrait des voix</button></div>

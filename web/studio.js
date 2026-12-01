@@ -453,6 +453,7 @@
 
   function stopAll() {
     video.pause();
+    if (!$("#st-done").classList.contains("busy")) $("#st-done").classList.add("hidden");
     if (introDone) introDone(false);
     if (recorder && recorder.state !== "inactive") { recTo = video.currentTime; recorder.stop(); }
     $("#st-cd").classList.add("hidden");
@@ -691,6 +692,22 @@
     count();
   };
 
+  // Bandeau de fin de prise, par-dessus la scène : on voit que c'est enregistré, et quoi faire ensuite
+  let lastTake = null, doneTimer = 0;
+  function takeDone(kind, title, sub) {
+    const box = $("#st-done");
+    clearTimeout(doneTimer);
+    box.className = "take-done" + (kind === "busy" ? " busy" : kind === "bad" ? " bad" : "");
+    $("#st-done-title").textContent = title; $("#st-done-sub").textContent = sub || "";
+    box.querySelector(".btns").classList.toggle("hidden", kind !== "ok");
+    if (kind === "bad") doneTimer = setTimeout(() => box.classList.add("hidden"), 8000);
+  }
+  const hideDone = () => { clearTimeout(doneTimer); $("#st-done").classList.add("hidden"); };
+  $("#st-done-close").onclick = hideDone;
+  $("#st-done-play").onclick = () => { hideDone(); if (lastTake) video.currentTime = Math.max(0, lastTake.from - 0.5); $("#st-play").click(); };
+  $("#st-done-redo").onclick = () => { hideDone(); if (lastTake) video.currentTime = Math.max(0, lastTake.from); $("#st-record").click(); };
+  $("#st-done-export").onclick = () => { hideDone(); exportMp4(); };
+
   async function saveTake() {
     const from = recFrom, to = recTo;
     if (!chunks.length || !playStart || to - from < 0.3) return;
@@ -699,13 +716,16 @@
     const at = from - (playStart - recStart) / 1000;    // instant de la vidéo qui correspond au début du fichier
     const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
     const q = new URLSearchParams({ sp: who, start: from.toFixed(3), end: to.toFixed(3), at: at.toFixed(3), ext, cam: recWithCam ? 1 : 0 });
+    takeDone("busy", "Enregistrement de la prise…", `${speaker(who).name} · ${fmt(from)} → ${fmt(to)}`);
     try {
       const res = await fetch(`/api/studio/${encodeURIComponent(proj.id)}/clips?${q}`, { method: "POST", body: blob });
       if (!res.ok) throw new Error((await res.json()).detail);
-      proj.clips.push(await res.json());
+      const clip = await res.json();
+      proj.clips.push(clip);
       refresh(); renderClips(); renderPeople();
-      D.toast(`Prise de ${speaker(who).name} enregistrée`);
-    } catch (e) { D.toast("La prise n'a pas pu être envoyée : " + e.message, 5000); }
+      lastTake = clip;
+      takeDone("ok", "✓ Prise enregistrée", `${speaker(clip.sp).name} · ${fmt(clip.from)} → ${fmt(clip.to)}${clip.cam ? " · avec la caméra" : ""}`);
+    } catch (e) { takeDone("bad", "La prise n'a pas pu être enregistrée", e.message); }
   }
 
   // ------------------------------------------------------------ personnes
@@ -917,6 +937,29 @@
     } catch (e) { D.toast(e.message, 5000); }
     btn.disabled = false; btn.textContent = "Créer la vidéo";
   };
+
+  // Exporter en MP4 (lisible dans VLC ou n'importe quel lecteur) : le montage, puis le téléchargement
+  async function exportMp4() {
+    const btn = $("#st-export-mp4");
+    if (btn.disabled) return;
+    if (!proj.clips.length) { D.toast("Enregistre au moins une prise avant d'exporter.", 4000); return; }
+    btn.disabled = true; btn.textContent = "Création de la vidéo…";
+    takeDone("busy", "Création de la vidéo MP4…", "Quelques secondes, ne ferme pas l'appli");
+    stopAll();
+    try {
+      if (!client) await saveMix();
+      const r = await D.post(`/api/studio/${encodeURIComponent(proj.id)}/render`);
+      proj.finals.unshift(r.final);
+      renderFinals();
+      const a = document.createElement("a");
+      a.href = url(r.final); a.download = `${proj.title.replace(/[^\w .()'-]/g, "").trim() || "scene"}.mp4`;
+      document.body.appendChild(a); a.click(); a.remove();
+      takeDone("busy", "✓ Vidéo exportée", "Elle est dans ton dossier Téléchargements, et dans la Bibliothèque");
+      doneTimer = setTimeout(hideDone, 7000);
+    } catch (e) { takeDone("bad", "L'export a échoué", e.message); }
+    btn.disabled = false; btn.textContent = "⬇ Exporter la vidéo (MP4)";
+  }
+  $("#st-export-mp4").onclick = exportMp4;
 
   function renderFinals() {
     $("#st-finals").classList.toggle("hidden", !proj.finals.length);

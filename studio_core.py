@@ -605,6 +605,7 @@ def render(project_dir: Path, words: list[dict], clips: list[dict], speakers: li
             inputs += ["-i", str(project_dir / "clips" / clip["file"])]
             files[clip["file"]] = n
             n += 1
+    cams = []   # prises filmées : leur image de webcam en incrustation, en haut à droite
     for k, (clip, a, b) in enumerate(parts):
         # temps vidéo t <-> temps de la prise t - at - décalage
         start, end = a - clip["at"] - shift, b - clip["at"] - shift
@@ -613,18 +614,34 @@ def render(project_dir: Path, words: list[dict], clips: list[dict], speakers: li
             place, start = a - start, 0.0
         if end <= start:
             continue
+        if clip.get("cam"):
+            cams.append((files[clip["file"]], start + shift, end + shift, place))
         graph.append(f"[{files[clip['file']]}:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS,"
                      f"highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,volume={voice:.3f},"
                      f"afade=t=in:d=0.02,adelay={int(place * 1000)}:all=1[c{k}]")
         mix.append(f"[c{k}]")
     graph.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,alimiter=limit=0.95[out]")
+    if cams:
+        width = int(probe(project_dir / "ambiance.mp4", "v:0", "stream=width") or 1280)
+        cw = max(160, int(width * 0.24) // 2 * 2)
+        margin = max(12, width // 60)
+        base = "[0:v]"
+        for k, (i, s, e, place) in enumerate(cams):
+            # l'image suit la voix : même fichier, donc même décalage que l'audio (sans le calage des voix)
+            graph.append(f"[{i}:v]trim=start={s:.3f}:end={e:.3f},setpts=PTS-STARTPTS+{place:.3f}/TB,hflip,"
+                         f"scale={cw}:-2,format=yuv420p[cam{k}]")
+            graph.append(f"{base}[cam{k}]overlay=W-w-{margin}:{margin}:enable='between(t,{place:.3f},{place + e - s:.3f})'"
+                         f":eof_action=pass[v{k}]")
+            base = f"[v{k}]"
+        graph.append(f"{base}null[vout]")
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(";\n".join(graph))
         script = f.name
     try:
-        common = ["-map", "0:v:0", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                  "-movflags", "+faststart", str(out)]
+        video = (["-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+                 if cams else ["-map", "0:v:0", "-c:v", "copy"])
+        common = [*video, "-map", "[out]", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)]
         try:
             ffmpeg(*inputs, "-filter_complex_script", script, *common)
         except RuntimeError as exc:
