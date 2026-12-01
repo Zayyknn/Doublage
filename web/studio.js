@@ -153,19 +153,26 @@
 
   async function loadProjects() {
     const list = await D.api("/api/studio");
-    $("#st-projects").innerHTML = list.map((p, i) => `
-      <div class="glass lib-item">
-        <div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></div>
-        <div class="meta"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personne${p.speakers > 1 ? "s" : ""} · ${p.clips} prise${p.clips > 1 ? "s" : ""}</small></div>
-        <button class="btn small" data-open="${i}">Ouvrir</button>
-        <button class="btn small ghost danger" data-remove="${i}" title="Supprimer la vidéo, ses prises et ses vidéos terminées">Supprimer</button>
-      </div>`).join("");
-    $("#st-projects").querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => open(list[b.dataset.open].id)));
+    const file = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
+    $("#st-projects").innerHTML = list.length ? list.map((p, i) => `
+      <div class="scene-card" data-open="${i}" role="button" tabindex="0" title="Ouvrir">
+        <button class="btn small ghost danger sc-del" data-remove="${i}" title="Supprimer la vidéo, ses prises et ses vidéos terminées">🗑</button>
+        <div class="poster"><video muted playsinline preload="metadata" src="${file(p, "ambiance.mp4")}#t=4"></video>
+          <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
+          <span class="dur">${fmt(p.duration)}</span></div>
+        <div class="sc-meta"><b>${esc(p.title)}</b>
+          <small>${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
+      </div>`).join("") : `<div class="empty-scenes">Aucune vidéo pour l'instant.<br><small>Choisis-en une à gauche.</small></div>`;
+    $("#st-projects").querySelectorAll("[data-open]").forEach((c) => {
+      c.onclick = () => open(list[c.dataset.open].id);
+      c.onkeydown = (e) => { if (e.key === "Enter") open(list[c.dataset.open].id); };
+    });
     // 1er clic : « Confirmer ? » pendant 4 s ; 2e clic : supprime (pas de boîte de dialogue, la fenêtre Mac les gère mal)
-    $("#st-projects").querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async () => {
+    $("#st-projects").querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation();   // ne pas ouvrir la vidéo
       if (!b.classList.contains("armed")) {
-        b.classList.add("armed"); b.textContent = "Confirmer ?";
-        setTimeout(() => { b.classList.remove("armed"); b.textContent = "Supprimer"; }, 4000);
+        b.classList.add("armed"); b.textContent = "Supprimer ?";
+        setTimeout(() => { b.classList.remove("armed"); b.textContent = "🗑"; }, 4000);
         return;
       }
       const p = list[b.dataset.remove];

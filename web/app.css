@@ -183,6 +183,14 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 .scene-card .sc-meta { padding: 14px 16px 16px; }
 .scene-card .sc-meta b { display: block; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-card .sc-meta small { color: var(--muted); }
+.scene-grid.compact { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.scene-grid.compact .play { width: 44px; height: 44px; } .scene-grid.compact .play svg { width: 20px; height: 20px; }
+.scene-grid.compact .sc-meta { padding: 10px 12px 12px; }
+.scene-card { position: relative; min-width: 0; }   /* un long titre ne doit pas élargir la colonne */
+.scene-card .sc-del { position: absolute; top: 8px; right: 8px; z-index: 2; width: auto; min-width: 34px; padding: 6px 9px; font-size: 13px;
+  background: rgba(0,0,0,.6); opacity: 0; transition: opacity .18s; }
+.scene-card:hover .sc-del, .scene-card .sc-del.armed { opacity: 1; }
+@media (hover: none) { .scene-card .sc-del { opacity: 1; } }
 .empty-scenes { grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
 .lib-item { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .lib-item .thumb { width: 46px; height: 46px; border-radius: 12px; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, rgba(139,123,255,.35), rgba(79,214,255,.25)); }
@@ -423,7 +431,7 @@ nav.tabs button { position: relative; }
   #st-home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: start; }
   #st-home > h1, #st-home > .lede { grid-column: 1 / -1; }
   #st-home > #st-new, #st-home > #st-run { grid-column: 1; }
-  #st-home > #st-projects { grid-column: 2; grid-row: 3 / span 2; align-content: start; }
+  #st-home > #st-list { grid-column: 2; grid-row: 3 / span 2; align-self: start; }
   #st-home .drop { min-height: 220px; }
 
   /* Bibliothèque : grille de vidéos */
