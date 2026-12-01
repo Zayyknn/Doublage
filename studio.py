@@ -186,11 +186,24 @@ def projects():
                 items.append({"id": path.name, "title": meta.get("title", path.name), "created": meta.get("created", 0),
                               "duration": meta.get("duration"), "speakers": len(meta.get("speakers", [])) or 1,
                               "finals": _finals(path), "clips": len(read(path, "clips.json", [])),
-                              "film": meta.get("film"), "film_checked": bool(meta.get("film_checked"))})
+                              "film": meta.get("film"),
+                              "film_checked": _film_done(meta)})
     return sorted(items, key=lambda item: item["created"], reverse=True)
 
 
 # ------------------------------------------------------------------ film de la scène (accueil façon Netflix)
+
+def _film_done(meta: dict) -> bool:
+    """Fiche à jour ? Sinon l'accueil la (re)demande : fiche jamais cherchée, sans catégories, ou sans TMDB alors qu'une clé existe."""
+    if not meta.get("film_checked") or meta.get("film_refresh"):
+        return False
+    film = meta.get("film")
+    if not film:
+        return True
+    if "cats" not in film:
+        return False
+    return film.get("source") == "tmdb" or bool(film.get("tmdb_error")) or not str(load_key_or("tmdb.api_key", "") or "").strip()
+
 
 @router.get("/film/search")
 def film_search(q: str):
@@ -201,16 +214,34 @@ def film_search(q: str):
 
 
 def _set_film(path: Path, wiki: str | None, manual: bool):
-    film = films.fetch(wiki, path) if wiki else None
+    film = films.fetch(wiki, path, str(load_key_or("tmdb.api_key", "") or "").strip()) if wiki else None
     with lock:
         meta = read(path, "meta.json", {})
         meta["film"], meta["film_checked"] = film, True
+        meta.pop("film_refresh", None)
         if manual:
             meta["film_manual"] = True
         write(path, "meta.json", meta)
     if not film:
-        (path / "poster.jpg").unlink(missing_ok=True)
+        for name in ("poster.jpg", "logo.png", "backdrop.jpg"):
+            (path / name).unlink(missing_ok=True)
     return film
+
+
+@router.post("/films/refresh")
+def films_refresh():
+    """Après l'ajout (ou le changement) de la clé TMDB : toutes les fiches seront refaites à la prochaine visite de Jouer."""
+    n = 0
+    if STUDIO.exists():
+        for path in STUDIO.iterdir():
+            if (path / "meta.json").exists():
+                with lock:
+                    meta = read(path, "meta.json", {})
+                    if meta.get("film"):
+                        meta["film_refresh"] = True
+                        write(path, "meta.json", meta)
+                        n += 1
+    return {"films": n}
 
 
 @router.post("/{project_id}/film/auto")
@@ -218,8 +249,17 @@ def film_auto(project_id: str):
     """Devine le film d'après le nom de la scène (une seule fois par scène, sauf si on l'a choisi à la main)."""
     path = project(project_id)
     meta = read(path, "meta.json", {})
+    film = meta.get("film")
+    has_tmdb = bool(str(load_key_or("tmdb.api_key", "") or "").strip())
+    if film and ("cats" not in film or meta.get("film_refresh")
+                 or (has_tmdb and film.get("source") != "tmdb" and not film.get("tmdb_error"))):
+        # fiche d'avant les catégories, ou clé TMDB ajoutée depuis : on la complète (logo, image de fond…)
+        try:
+            return {"film": _set_film(path, film["wiki"], manual=bool(meta.get("film_manual")))}
+        except Exception as exc:
+            return {"film": film, "error": str(exc)}
     if meta.get("film_checked") or meta.get("film_manual"):
-        return {"film": meta.get("film")}
+        return {"film": film}
     try:
         wiki = films.guess(meta.get("title") or project_id)
         return {"film": _set_film(path, wiki, manual=False)}

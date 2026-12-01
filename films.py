@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,7 +22,13 @@ NOISE = {"bande", "rythmo", "scene", "scenes", "extrait", "vf", "vostfr", "hd", 
 
 
 def _get(url: str, timeout: float = 8) -> dict:
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+    for attempt in range(4):   # Wikipédia / Wikidata limitent le débit (429) : on patiente un peu et on réessaie
+        try:
+            return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or attempt == 3:
+                raise
+            time.sleep(1.5 * (attempt + 1))
 
 
 def _norm(text: str) -> list[str]:
@@ -72,7 +80,145 @@ def guess(name: str) -> str | None:
     return None
 
 
-def fetch(title: str, folder: Path) -> dict:
+# catégories façon Netflix, d'après Wikidata (genres P136, studios P272, saga P179, pays P495)
+CATS = [  # (nom, où chercher, mots)
+    ("Marvel", "studio saga", ["marvel"]),
+    ("DC", "studio saga", ["dc comics", "dc films", "dc extended", "dc studios"]),
+    ("Disney", "studio", ["walt disney pictures", "walt disney animation", "pixar", "walt disney productions", "disneytoon"]),
+    ("Super-héros", "genre", ["super-heros", "super heros"]),
+    ("Animation", "genre", ["animation", "anime"]),
+    ("Comédie", "genre", ["comedie", "parodi", "humour", "burlesque"]),
+    ("Action", "genre", ["action"]),
+    ("Aventure", "genre", ["aventure"]),
+    ("Science-fiction", "genre", ["science-fiction", "science fiction"]),
+    ("Horreur", "genre", ["horreur", "slasher", "epouvante"]),
+    ("Drame", "genre", ["drame", "dramatique"]),
+    ("Famille", "genre", ["familial", "pour enfants", "jeunesse"]),
+    ("Films français", "pays", ["france"]),
+]
+
+
+def _plain(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+
+def details(qid: str) -> dict:
+    """Genres, studios, saga, durée, note et catégories d'un film (Wikidata)."""
+    claims = _get(f"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids={qid}")["entities"][qid]["claims"]
+    vals = lambda p: [c["mainsnak"].get("datavalue", {}).get("value") for c in claims.get(p, [])]
+    ids = lambda p: [v["id"] for v in vals(p) if isinstance(v, dict) and "id" in v]
+    want = {k: ids(k) for k in ("P136", "P272", "P179", "P495", "P31")}   # P31 : « long métrage d'animation »…
+    every = sorted({i for v in want.values() for i in v})[:50]
+    labels = {}
+    if every:
+        ents = _get("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels&languages=fr|en&ids=" + "|".join(every))["entities"]
+        for i, e in ents.items():
+            lab = e.get("labels", {})
+            labels[i] = (lab.get("fr") or lab.get("en") or {}).get("value", "")
+    names = {k: [labels.get(i, "") for i in v if labels.get(i)] for k, v in want.items()}
+    where = {"genre": names["P136"] + names["P31"], "studio": names["P272"], "saga": names["P179"], "pays": names["P495"]}
+    cats = []
+    for name, fields, words in CATS:
+        hay = " | ".join(_plain(x) for f in fields.split() for x in where[f])
+        if any(w in hay for w in words):
+            cats.append(name)
+    # genres lisibles : « film ou téléfilm d'aventure » -> « Aventure »
+    genres = []
+    for g in names["P136"]:
+        g = re.sub(r"^(film|téléfilm|cinéma)( et téléfilm| ou téléfilm)?\s+(de |d'|d’)?", "", g, flags=re.I).strip()
+        if g and g.lower() not in (x.lower() for x in genres):
+            genres.append(g[:1].upper() + g[1:])
+    minutes = None
+    for v in vals("P2047"):
+        try:
+            minutes = int(float(v["amount"])); break
+        except Exception:
+            continue
+    rating = None
+    for v in vals("P444"):
+        m = re.match(r"^\s*(\d+(?:[.,]\d)?)\s*/\s*10\s*$", str(v))
+        if m:
+            rating = m.group(1).replace(".", ","); break
+    tmdb = next((str(v) for v in vals("P4947") if v), "")
+    return {"genres": genres[:4], "studios": names["P272"][:3], "saga": (names["P179"] or [""])[0], "minutes": minutes,
+            "rating": rating, "cats": cats, "tmdb_id": tmdb}
+
+
+# ------------------------------------------------------------------ TMDB (logo du titre, image de fond, jaquette fr)
+# Clé gratuite : themoviedb.org -> Paramètres -> API. Clé v3 (32 caractères) ou jeton v4 (commence par « eyJ »).
+TMDB_GENRES = {"Animation": "Animation", "Comédie": "Comédie", "Action": "Action", "Aventure": "Aventure",
+               "Science-Fiction": "Science-fiction", "Horreur": "Horreur", "Drame": "Drame", "Familial": "Famille"}
+STUDIO_CATS = [("Marvel", ["marvel"]), ("DC", ["dc comics", "dc films", "dc entertainment", "dc studios"]),
+               ("Disney", ["walt disney pictures", "walt disney animation", "pixar"])]
+
+
+def _tmdb(key: str, path: str, **params) -> dict:
+    headers = dict(UA)
+    if key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    else:
+        params["api_key"] = key
+    url = "https://api.themoviedb.org/3" + path + ("?" + urllib.parse.urlencode(params) if params else "")
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=10))
+
+
+def _save(url: str, target: Path) -> bool:
+    try:
+        data = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20).read()
+        if len(data) > 1500:
+            target.write_bytes(data)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def tmdb_enrich(key: str, film: dict, folder: Path) -> dict:
+    """Complète la fiche avec TMDB : résumé et genres en français, accroche, durée, note, logo, image de fond."""
+    mid = film.get("tmdb_id")
+    if not mid:
+        hits = _tmdb(key, "/search/movie", query=film["title"], language="fr-FR", **({"year": film["year"]} if film.get("year") else {}))
+        mid = str(hits["results"][0]["id"]) if hits.get("results") else ""
+    if not mid:
+        return film
+    m = _tmdb(key, f"/movie/{mid}", language="fr-FR")
+    imgs = _tmdb(key, f"/movie/{mid}/images", include_image_language="fr,en,null")
+    pick = lambda items, langs: next((i for lang in langs for i in sorted(items, key=lambda x: -x.get("vote_average", 0))
+                                      if i.get("iso_639_1") == lang), None)
+    base = "https://image.tmdb.org/t/p/"
+    logo = pick(imgs.get("logos", []), ["fr", "en", None])
+    back = pick(imgs.get("backdrops", []), [None, "fr", "en"])
+    post = pick(imgs.get("posters", []), ["fr", "en", None])
+    out = dict(film)
+    out["logo"] = bool(logo) and _save(base + "w500" + logo["file_path"], folder / "logo.png")
+    out["backdrop"] = bool(back) and _save(base + "w1280" + back["file_path"], folder / "backdrop.jpg")
+    if post and _save(base + "w500" + post["file_path"], folder / "poster.jpg"):
+        out["poster"] = True
+    if m.get("overview"):
+        out["synopsis"] = m["overview"]
+    out["tagline"] = m.get("tagline") or ""
+    if m.get("runtime"):
+        out["minutes"] = m["runtime"]
+    if m.get("vote_average"):
+        out["rating"] = ("%.1f" % m["vote_average"]).replace(".", ",")
+    names = [g["name"] for g in m.get("genres", [])]
+    if names:
+        out["genres"] = names[:4]
+    cats = list(out.get("cats") or [])
+    for g in names:
+        c = TMDB_GENRES.get(g)
+        if c and c not in cats:
+            cats.append(c)
+    companies = " | ".join(_plain(c.get("name", "")) for c in m.get("production_companies", []))
+    for name, words in STUDIO_CATS:
+        if name not in cats and any(w in companies for w in words):
+            cats.append(name)
+    out["cats"] = cats
+    out["tmdb_id"], out["source"] = mid, "tmdb"
+    return out
+
+
+def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
     """Fiche complète d'une page Wikipédia (fr) ; l'affiche est enregistrée dans folder/poster.jpg."""
     summary = _get("https://fr.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_")))
     description = summary.get("description", "")
@@ -108,5 +254,17 @@ def fetch(title: str, folder: Path) -> dict:
         except Exception:
             saved = False
     name = re.sub(r"\s*\((film|téléfilm)[^)]*\)\s*$", "", summary.get("title", title))
-    return {"title": name, "wiki": title, "year": year.group(0) if year else "", "about": description,
-            "synopsis": summary.get("extract", ""), "poster": saved}
+    extra = {"genres": [], "studios": [], "saga": "", "minutes": None, "rating": None, "cats": []}
+    if summary.get("wikibase_item"):
+        try:
+            extra = details(summary["wikibase_item"])
+        except Exception:
+            pass
+    film = {"title": name, "wiki": title, "year": year.group(0) if year else "", "about": description,
+            "synopsis": summary.get("extract", ""), "poster": saved, "logo": False, "backdrop": False, "tagline": "", **extra}
+    if tmdb_key:
+        try:
+            film = tmdb_enrich(tmdb_key, film, folder)
+        except Exception as exc:   # mauvaise clé, pas d'internet… : la fiche Wikipédia reste
+            film["tmdb_error"] = str(exc)[:200]
+    return film

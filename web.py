@@ -107,13 +107,14 @@ def logout():
 
 # ------------------------------------------------------------------ réglages
 
-SECRETS = {"api.key", "fish_audio.api_key", "whisper.elevenlabs_api_key"}
+SECRETS = {"api.key", "fish_audio.api_key", "whisper.elevenlabs_api_key", "tmdb.api_key"}
 SETTINGS = [
     "translation_engine", "target_language", "dubbing_language_code", "whisper.language",
     "tts_method", "edge_tts.voice", "kokoro_tts.voice", "kokoro_tts.speed",
     "chatterbox_tts.clone", "chatterbox_tts.exaggeration", "fish_audio.mode", "fish_audio.api_key",
     "api.key", "api.base_url", "api.model", "api.llm_support_json", "max_workers",
     "burn_subtitles", "subtitle.dub_video_subtitles", "demucs", "ytb_resolution",
+    "tmdb.api_key",   # fiches des films (logo, image de fond, jaquette) : clé gratuite de themoviedb.org
 ]
 
 

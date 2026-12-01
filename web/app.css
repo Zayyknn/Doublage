@@ -167,44 +167,6 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 .db-add { width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin-left: 4px; cursor: pointer; white-space: nowrap; }
 .db-add svg { width: 18px; height: 18px; }
 #db-home.over { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: var(--radius); }
-/* ---------- onglet Jouer : accueil façon Netflix (le film choisi en grand, ses scènes, puis tous les films) ---------- */
-.nf-hero { position: relative; overflow: hidden; border-radius: 26px; min-height: clamp(300px, 52vh, 520px); display: flex; align-items: flex-end;
-  background: #07080d; border: 1px solid var(--line); margin-bottom: 26px; }
-.nf-bg { position: absolute; inset: -40px; background-size: cover; background-position: center 25%; filter: blur(28px) saturate(1.25) brightness(.55);
-  transform: scale(1.1); transition: background-image .4s; }
-.nf-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(7,8,13,.92) 0%, rgba(7,8,13,.55) 55%, rgba(7,8,13,.15) 100%), linear-gradient(0deg, rgba(7,8,13,.85), transparent 45%); }
-.nf-hero-in { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: clamp(18px, 3vw, 40px); padding: clamp(20px, 3.5vw, 44px); width: 100%; }
-.nf-poster { flex: none; width: clamp(130px, 15vw, 230px); aspect-ratio: 2 / 3; border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #3a2f8f, #0e6f8f);
-  box-shadow: 0 24px 60px rgba(0,0,0,.6); display: grid; place-items: center; text-align: center; padding: 0; }
-.nf-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.nf-poster span, .nf-film .ph { font-weight: 750; font-size: 18px; padding: 14px; line-height: 1.2; color: #fff; }
-.nf-info { min-width: 0; max-width: 760px; }
-.nf-kicker { font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-2); }
-.nf-info h1 { font-size: clamp(30px, 4.2vw, 56px); line-height: 1.02; letter-spacing: -.03em; margin: 8px 0 10px; font-weight: 800; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
-.nf-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; color: rgba(255,255,255,.78); font-size: 14px; margin-bottom: 12px; }
-.nf-meta b { color: #46d369; font-weight: 700; }
-.nf-synopsis { color: rgba(255,255,255,.82); font-size: 15px; line-height: 1.55; margin: 0 0 18px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.nf-actions { display: flex; gap: 10px; align-items: center; }
-.btn.nf-play { width: auto; display: inline-flex; align-items: center; gap: 10px; padding: 13px 28px; font-size: 17px; font-weight: 700; border: 0;
-  background: #fff; color: #111; border-radius: 12px; }
-.btn.nf-play svg { width: 22px; height: 22px; }
-.btn.nf-play:hover { background: rgba(255,255,255,.85); }
-.nf-actions .db-add { margin: 0; padding: 13px 20px; font-size: 15px; background: rgba(255,255,255,.14); border: 0; backdrop-filter: blur(8px); border-radius: 12px; }
-.nf-actions .db-add:hover { background: rgba(255,255,255,.22); }
-.nf-row { margin-bottom: 26px; }
-.nf-row h3 { font-size: 19px; font-weight: 700; margin: 0 4px 12px; letter-spacing: -.01em; }
-.nf-scroll { display: flex; gap: 16px; overflow-x: auto; padding: 4px 4px 14px; scroll-snap-type: x proximity; scrollbar-width: thin; }
-.nf-scroll > * { scroll-snap-align: start; }
-.scene-row .scene-card { flex: none; width: clamp(240px, 22vw, 320px); }
-.nf-film { all: unset; box-sizing: border-box; flex: none; width: clamp(120px, 11vw, 168px); cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
-.nf-film .pp { aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: linear-gradient(135deg, #3a2f8f, #0e6f8f); display: grid; place-items: center;
-  text-align: center; border: 2px solid transparent; transition: transform .18s, border-color .18s; }
-.nf-film .pp img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.nf-film:hover .pp { transform: translateY(-4px); }
-.nf-film.on .pp { border-color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
-.nf-film small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 700px) { .nf-hero-in { flex-direction: column; align-items: flex-start; } .nf-poster { width: 120px; } }
 #db-up { margin: 0 0 16px; }
 .scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
 .scene-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden;
@@ -589,27 +551,117 @@ nav.tabs button { position: relative; }
    fond noir, affiche du film en pleine largeur sous la barre, rangées horizontales.
    ===================================================================================================== */
 #sys { display: none !important; }   /* « Carte graphique OK / Sans carte graphique » : inutile à l'écran (détail dans Réglages) */
-body:has(#v-dub.on) { background: #141414; }
-body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora { display: none !important; }
+body:has(#v-dub.on), body:has(#v-lib.on) { background: #141414; }
+body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on) .wallpaper, body:has(#v-lib.on) .aurora { display: none !important; }
 @media (min-width: 1000px) {
-  nav.tabs { left: 0; right: 0; top: 0; bottom: auto; transform: none; width: auto; height: 68px; flex-direction: row; align-items: center; gap: 6px;
+  nav.tabs { left: 0; right: 0; top: 0; bottom: auto; transform: none; width: auto; height: 68px; flex-direction: row; align-items: center; justify-content: center; gap: 10px;
     padding: 0 4%; border-radius: 0; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 20;
     background: linear-gradient(180deg, rgba(0,0,0,.82) 10%, rgba(0,0,0,0)); transition: background .35s; }
   nav.tabs.solid { background: #141414; box-shadow: 0 2px 16px rgba(0,0,0,.5); }
-  .nav-brand { padding: 0; margin-right: 26px; font-size: 20px; font-weight: 800; }
+  .nav-brand { position: absolute; left: 4%; top: 50%; transform: translateY(-50%); padding: 0; font-size: 20px; font-weight: 800; }
   .nav-brand img { width: 32px; height: 32px; }
   nav.tabs button { width: auto; padding: 8px 12px; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.72); background: none !important; border-radius: 8px; gap: 8px; }
   nav.tabs button svg { display: none; }
   nav.tabs button:hover:not(.on) { color: #fff; background: none; }
   nav.tabs button.on { color: #fff; font-weight: 700; }
+  nav.tabs button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 2px; background: #e50914; }
   nav.tabs .badge { position: absolute; top: 4px; right: 0; margin: 0; }
   header.top { position: fixed; top: 14px; right: 4%; z-index: 21; }
   .app, .app:has(#v-studio.on #st-editor:not(.hidden)), .app:has(#v-dub.on #st-editor:not(.hidden)) { margin: 0; padding: 92px 4% 48px; max-width: none; }
   .app > * { max-width: none; }
-  /* accueil Jouer : l'affiche passe sous la barre, d'un bord à l'autre */
-  .nf-hero { margin: -92px -4.35% 30px; border-radius: 0; border: 0; min-height: min(78vh, 760px); }
-  .nf-hero-in { padding: 120px 4.5% 64px; }
-  .nf-hero::after { background: linear-gradient(90deg, rgba(20,20,20,.95) 0%, rgba(20,20,20,.6) 50%, rgba(20,20,20,.1) 100%),
-    linear-gradient(0deg, #141414 0%, rgba(20,20,20,0) 38%); }
-  .nf-row h3 { font-size: 21px; }
 }
+
+/* ---------- onglet Jouer : accueil façon Netflix / IPTVX ---------- */
+.nf-hero { position: relative; overflow: hidden; background: #141414; min-height: clamp(320px, 62vh, 760px); display: flex; align-items: flex-end; justify-content: center;
+  margin: 0 0 18px; border-radius: 20px; }
+.nf-bgv { position: absolute; inset: 0 0 3px 0; width: 100%; height: calc(100% - 3px);   /* 3 px au-dessus du bas : pas de liseré clair (arrondi des demi-pixels) */ object-fit: cover; margin: 0; border-radius: 0; max-height: none; opacity: 0; transition: opacity .8s; }
+.nf-bgv.on { opacity: 1; }
+.nf-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(0deg, #141414 0%, #141414 3%, rgba(20,20,20,.55) 28%, rgba(20,20,20,0) 55%), linear-gradient(180deg, rgba(0,0,0,.55), transparent 22%); }
+.nf-hero-in { position: relative; z-index: 1; text-align: center; padding: 0 6% clamp(28px, 6vh, 60px); max-width: 900px; }
+.nf-hero-in h1 { font-size: clamp(34px, 5vw, 68px); line-height: 1.02; letter-spacing: -.02em; font-weight: 800; margin: 0 0 8px; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+.nf-meta { color: rgba(255,255,255,.9); font-size: 15px; font-weight: 600; letter-spacing: .12em; margin-bottom: 22px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+.nf-actions { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.btn.nf-play { width: auto; display: inline-flex; align-items: center; gap: 10px; padding: 12px 30px; font-size: 17px; font-weight: 650; border: 0; background: #fff;
+  color: #111; border-radius: 99px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.btn.nf-play svg { width: 20px; height: 20px; } .btn.nf-play:hover { background: rgba(255,255,255,.86); }
+.nf-round { all: unset; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 18px Georgia, serif;
+  border: 2px solid rgba(255,255,255,.85); background: rgba(0,0,0,.25); backdrop-filter: blur(6px); transition: background .2s; box-sizing: border-box; }
+.nf-round:hover { background: rgba(255,255,255,.2); } .nf-round svg { width: 20px; height: 20px; }
+.nf-dots { position: absolute; z-index: 1; right: 4%; bottom: 22px; display: flex; gap: 6px; }
+.nf-dots i { width: 22px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); cursor: pointer; } .nf-dots i.on { background: #e50914; }
+.nf-row { margin: 0 0 22px; }
+.nf-row h3 { font-size: 20px; font-weight: 750; margin: 0 2px 10px; }
+.nf-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 12px; scrollbar-width: none; }
+.nf-scroll::-webkit-scrollbar { display: none; }
+.nf-film { all: unset; box-sizing: border-box; flex: none; width: clamp(130px, 11.5vw, 190px); cursor: pointer; }
+.nf-film .pp { aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #2a2a2a, #111); display: grid; place-items: center; text-align: center;
+  transition: transform .2s, box-shadow .2s; }
+.nf-film .pp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nf-film .ph { font-weight: 750; font-size: 16px; padding: 12px; color: #fff; }
+.nf-film:hover .pp, .nf-film:focus-visible .pp { transform: scale(1.06); box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+.nf-wide { all: unset; box-sizing: border-box; flex: none; width: clamp(230px, 21vw, 340px); aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; position: relative;
+  cursor: pointer; background: #000; transition: transform .2s; }
+.nf-wide:hover { transform: scale(1.04); }
+.nf-wide video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0; border-radius: 0; max-height: none; pointer-events: none; }
+.nf-wide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.85), transparent 55%); }
+.nf-wide b { position: absolute; z-index: 1; left: 12px; right: 52px; bottom: 10px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-wide small { position: absolute; z-index: 1; right: 10px; bottom: 11px; font-size: 12px; color: rgba(255,255,255,.8); }
+.nf-wide .bar { position: absolute; z-index: 1; left: 0; bottom: 0; height: 3px; background: #e50914; }
+/* fiche du film */
+.nf-modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); backdrop-filter: blur(14px); display: grid; place-items: start center; padding: 4vh 16px;
+  animation: fade .25s; overflow-y: auto; }
+.nf-sheet { position: relative; width: min(980px, 100%); background: #181818; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 90px rgba(0,0,0,.7); }
+.nf-close { all: unset; cursor: pointer; position: absolute; z-index: 3; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(0,0,0,.6); color: #fff; font-size: 16px; }
+.nf-sheet-top { position: relative; aspect-ratio: 16 / 7; max-height: 52vh; width: 100%; background: #181818; overflow: hidden; }
+.nf-sheet-top video { height: calc(100% - 3px) !important; }
+.nf-sheet-top video { width: 100%; height: 100%; object-fit: cover; margin: 0; border-radius: 0; max-height: none; display: block; }
+.nf-sheet-top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #181818 2%, rgba(24,24,24,0) 50%); }
+.nf-sheet-head { position: absolute; z-index: 1; left: 0; right: 0; bottom: 6px; padding: 0 32px; text-align: center; }
+.nf-sheet-head h2 { font-size: clamp(28px, 4vw, 48px); font-weight: 800; margin: 0 0 14px; text-shadow: 0 4px 24px rgba(0,0,0,.7); color: #fff; letter-spacing: -.01em; }
+.nf-chips { display: flex; gap: 8px; justify-content: flex-start; flex-wrap: wrap; }
+.nf-chips span { padding: 6px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); font-size: 14px; font-weight: 650; }
+.nf-chips .star { color: #f5c518; }
+.nf-sheet-body { padding: 12px 32px 28px; }
+.nf-syn { color: rgba(255,255,255,.88); line-height: 1.55; margin: 6px 0 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-syn.open { -webkit-line-clamp: unset; display: block; }
+.nf-more { all: unset; cursor: pointer; font-weight: 650; color: #fff; font-size: 14px; margin-bottom: 8px; }
+.nf-sheet-body h3 { font-size: 18px; margin: 18px 0 10px; }
+.nf-sheet-scenes { display: grid; gap: 8px; }
+.nf-sc { display: flex; align-items: center; gap: 16px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.04); cursor: pointer; transition: background .2s; }
+.nf-sc:hover { background: rgba(255,255,255,.1); }
+.nf-sc .th { position: relative; flex: none; width: 170px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+.nf-sc .th video { width: 100%; height: 100%; object-fit: cover; margin: 0; border-radius: 0; max-height: none; pointer-events: none; display: block; }
+.nf-sc .th span { position: absolute; inset: 0; margin: auto; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55);
+  border: 2px solid #fff; font-size: 13px; }
+.nf-sc .tx { flex: 1; min-width: 0; } .nf-sc .tx b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-sc .tx small { color: rgba(255,255,255,.65); }
+.nf-sc .go { flex: none; width: auto; padding: 9px 18px; border-radius: 99px; background: #fff; color: #111; border: 0; font-weight: 650; }
+@media (min-width: 1000px) {
+  .nf-hero { margin: -92px -4.35% 14px; border-radius: 0; min-height: min(86vh, 900px); }   /* l'image passe sous la barre, d'un bord à l'autre */
+}
+@media (max-width: 700px) { .nf-sc .th { width: 110px; } .nf-sheet-body, .nf-sheet-head { padding-left: 16px; padding-right: 16px; } }
+
+/* ---------- Bibliothèque : toutes les vidéos rangées par film ---------- */
+.lib-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 4px 22px; }
+.lib-actions .btn { width: auto; padding: 12px 20px; cursor: pointer; }
+#v-lib.over { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: var(--radius); }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; margin-bottom: 30px; }
+.lib-film { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lib-film .pp { aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #2a2a2a, #111); display: grid; place-items: center;
+  text-align: center; transition: transform .2s, box-shadow .2s; }
+.lib-film .pp img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-film .ph { font-weight: 750; font-size: 16px; padding: 12px; color: #fff; }
+.lib-film:hover .pp { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+.lib-film b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-film small { color: var(--muted); font-size: 12.5px; }
+.lib-old-title { font-size: 18px; margin: 10px 4px 12px; }
+
+/* logos et images de fond TMDB */
+.nf-bgi { position: absolute; inset: 0 0 3px 0; width: 100%; height: calc(100% - 3px); object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .8s; display: block; }
+.nf-bgi.on { opacity: 1; }
+.nf-logo { display: block; margin: 0 auto 14px; max-width: min(520px, 70vw); max-height: 22vh; object-fit: contain; filter: drop-shadow(0 6px 24px rgba(0,0,0,.6)); }
+.nf-sheet-head .nf-logo { max-height: 16vh; max-width: min(420px, 70%); margin-bottom: 14px; }
+.nf-hero-in h1.as-logo, .nf-sheet-head h2.as-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.nf-tag { display: block; font-size: 16px; margin: 4px 0 2px; }

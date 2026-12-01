@@ -399,10 +399,8 @@ async function loadLibrary() {
   const box = $("#lib");
   box.innerHTML = `<div class="empty">Chargement…</div>`;
   const items = await api("/api/library");
-  if (!items.length) {
-    box.innerHTML = `<div class="glass card empty">Rien pour l'instant.<br>Tes vidéos apparaîtront ici après chaque nouveau doublage.</div>`;
-    return;
-  }
+  $("#lib-old-wrap").classList.toggle("hidden", !items.length);   // ancien doublage automatique : seulement s'il y en a
+  if (!items.length) { box.innerHTML = ""; return; }
   box.innerHTML = items.map((it, i) => `
     <div class="glass lib-item">
       <div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>

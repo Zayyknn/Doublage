@@ -1296,64 +1296,159 @@
   }
 
   // ------------------------------------------------------------ onglet Doubler (clients)
-  // Accueil façon Netflix : les scènes rangées par film (fiche Wikipédia trouvée d'après le nom de la scène)
-  let nfPick = null, nfUserPick = false, nfAutoBusy = false;
+  // Accueil façon Netflix / IPTVX : la scène du film défile en fond (comme une bande-annonce), le titre et « Jouer »
+  // au centre ; rangée d'affiches des films, rangée de toutes les scènes ; un clic sur une affiche ouvre sa fiche.
+  let nfGroups = [], nfHero = 0, nfTimer = 0, nfAutoBusy = false;
+  const sceneFile = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
+  const nfName = (g) => g.film ? g.film.title : (g.scenes.length > 1 ? "Autres scènes" : g.scenes[0].title);
+  const nfPoster = (g) => { const p = g.scenes.find((x) => x.film && x.film.poster); return p ? sceneFile(p, "poster.jpg") : ""; };
+  const nfAbout = (g) => g.film && g.film.about ? g.film.about.replace(/,?\s*sorti(e)? en \d{4}/, "").trim() : "";
+  function nfVideo(v, p) {      // la scène en fond, muette, à partir du premier tiers
+    const src = sceneFile(p, "ambiance.mp4");
+    if (v.dataset.src === src) { v.play().catch(() => {}); return; }
+    v.classList.remove("on"); v.dataset.src = src; v.src = src;
+    v.onloadedmetadata = () => { try { v.currentTime = Math.min((v.duration || 0) * 0.3, 20); } catch {} };
+    v.onloadeddata = () => { v.classList.add("on"); v.play().catch(() => {}); };
+  }
+  // image de fond / logo TMDB d'un film (sinon la vidéo de la scène et le titre en texte)
+  const nfArt = (g, name) => { const p = g.scenes.find((x) => x.film && x.film[name === "logo.png" ? "logo" : "backdrop"]);
+    return p ? sceneFile(p, name) + "?v=" + encodeURIComponent(p.film.tmdb_id || "") : ""; };
+  function nfBackdrop(img, video, g) {
+    const bg = nfArt(g, "backdrop.jpg");
+    if (bg) {
+      video.pause(); video.classList.remove("on");
+      if (img.dataset.src !== bg) { img.classList.remove("on"); img.dataset.src = bg; img.onload = () => img.classList.add("on"); img.src = bg; }
+      else img.classList.add("on");
+    } else { img.classList.remove("on"); img.dataset.src = ""; nfVideo(video, g.scenes[0]); }
+  }
+  function nfLogo(img, title, g) {
+    const logo = nfArt(g, "logo.png");
+    img.classList.toggle("hidden", !logo); title.classList.toggle("as-logo", !!logo);
+    if (logo) { img.src = logo; img.alt = nfName(g); }
+  }
+  function nfShowHero(k) {
+    if (!nfGroups.length) return;
+    nfHero = (k + nfGroups.length) % nfGroups.length;
+    const g = nfGroups[nfHero], n = g.scenes.length;
+    nfBackdrop($("#nf-bgi"), $("#nf-bgv"), g);
+    $("#nf-title").textContent = nfName(g);
+    nfLogo($("#nf-logo"), $("#nf-title"), g);
+    const genres = g.film && g.film.genres && g.film.genres.length ? g.film.genres.slice(0, 2).join(" · ") : nfAbout(g);
+    $("#nf-meta").textContent = [g.film && g.film.year, genres, `${n} scène${n > 1 ? "s" : ""}`].filter(Boolean).join("  ·  ");
+    $("#nf-play").classList.remove("hidden"); $("#nf-info-btn").classList.remove("hidden");
+    $("#nf-play span").textContent = n > 1 ? "Jouer" : "Jouer la scène";
+    $("#nf-play").onclick = () => (n > 1 ? nfSheet(g) : open(g.scenes[0].id, { client: true }));
+    $("#nf-info-btn").onclick = () => nfSheet(g);
+    $("#nf-dots").innerHTML = nfGroups.length > 1 ? nfGroups.map((_, i) => `<i class="${i === nfHero ? "on" : ""}" data-h="${i}"></i>`).join("") : "";
+    $("#nf-dots").querySelectorAll("[data-h]").forEach((d) => (d.onclick = () => { nfShowHero(Number(d.dataset.h)); nfRotate(); }));
+  }
+  function nfRotate() {         // un film après l'autre en grand, toutes les 14 s
+    clearInterval(nfTimer);
+    if (nfGroups.length > 1) nfTimer = setInterval(() => {
+      if ($("#db-home").classList.contains("hidden") || !$("#nf-modal").classList.contains("hidden") || !document.querySelector("#v-dub.on")) return;
+      nfShowHero(nfHero + 1);
+    }, 14000);
+  }
+  function nfSheet(g) {         // la fiche du film, comme dans IPTVX
+    const n = g.scenes.length, total = g.scenes.reduce((t, p) => t + (p.duration || 0), 0);
+    nfBackdrop($("#nf-sheet-bgi"), $("#nf-sheet-v"), g);
+    $("#nf-sheet-title").textContent = nfName(g);
+    nfLogo($("#nf-sheet-logo"), $("#nf-sheet-title"), g);
+    $("#nf-sheet-tag").textContent = (g.film && g.film.tagline) || "";
+    const f = g.film || {};
+    const hm = f.minutes ? `${Math.floor(f.minutes / 60)} h ${String(f.minutes % 60).padStart(2, "0")} min` : "";
+    $("#nf-sheet-chips").innerHTML = [f.year ? `<span>${esc(f.year)}</span>` : "", hm ? `<span>⏱ ${hm}</span>` : "",
+      f.rating ? `<span class="star">★ ${esc(f.rating)}</span>` : "", `<span>${n} scène${n > 1 ? "s" : ""} à jouer</span>`,
+      ...(f.genres || []).slice(0, 3).map((x) => `<span>${esc(x)}</span>`)].filter(Boolean).join("");
+    const syn = $("#nf-sheet-syn");
+    syn.textContent = g.film && g.film.synopsis ? g.film.synopsis : "Mets ton casque, choisis ta scène : la bande défile, à toi de jouer.";
+    syn.classList.remove("open");
+    $("#nf-modal").classList.remove("hidden");
+    requestAnimationFrame(() => $("#nf-sheet-more").classList.toggle("hidden", syn.scrollHeight <= syn.clientHeight + 2));
+    $("#nf-sheet-more").onclick = () => { syn.classList.toggle("open"); $("#nf-sheet-more").textContent = syn.classList.contains("open") ? "⌃ Afficher moins" : "⌄ Afficher plus"; };
+    $("#nf-sheet-more").textContent = "⌄ Afficher plus";
+    $("#nf-sheet-scenes").innerHTML = g.scenes.map((p, i) => `
+      <div class="nf-sc" data-sc="${i}"><div class="th"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video><span>▶</span></div>
+        <div class="tx"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
+        <button class="btn go">▶ Jouer</button></div>`).join("");
+    $("#nf-sheet-scenes").querySelectorAll("[data-sc]").forEach((r) => (r.onclick = () => {
+      nfClose();
+      if (!document.querySelector("#v-dub.on")) document.querySelector('nav.tabs [data-view="v-dub"]').click();
+      open(g.scenes[r.dataset.sc].id, { client: true });
+    }));
+  }
+  function nfClose() { $("#nf-modal").classList.add("hidden"); $("#nf-sheet-v").pause(); }
+  document.body.appendChild($("#nf-modal"));   // la fiche s'ouvre aussi depuis la Bibliothèque
+  $("#nf-close").onclick = nfClose;
+  $("#nf-modal").addEventListener("click", (e) => { if (e.target.id === "nf-modal") nfClose(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#nf-modal").classList.contains("hidden")) nfClose(); });
+  new MutationObserver(() => { if ($("#db-home").classList.contains("hidden")) { $("#nf-bgv").pause(); nfClose(); } })
+    .observe($("#db-home"), { attributes: true, attributeFilter: ["class"] });
+
+  // Bibliothèque : toutes les vidéos rangées par film (affiche, nombre de scènes) ; un clic ouvre la fiche
+  function renderLibFilms() {
+    const box = $("#lib-films");
+    if (!nfGroups.length) { box.innerHTML = `<div class="empty-scenes">Aucune vidéo pour l'instant.<br><small>Importe une vidéo, ou prépare-en une nouvelle.</small></div>`; return; }
+    box.innerHTML = nfGroups.map((g, k) => {
+      const pp = nfPoster(g), n = g.scenes.length;
+      return `<button class="lib-film" data-film="${k}"><div class="pp">${pp ? `<img src="${pp}" alt="" loading="lazy">` : `<span class="ph">${esc(nfName(g))}</span>`}</div>
+        <b>${esc(nfName(g))}</b><small>${[g.film && g.film.year, `${n} scène${n > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</small></button>`;
+    }).join("");
+    box.querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => nfSheet(nfGroups[b.dataset.film])));
+  }
+  // Réglages : clé TMDB (logos, images de fond, jaquettes fr)
+  async function tmdbField() {
+    try { const s = await D.api("/api/settings"); const k = s["tmdb.api_key"];
+      $("#tmdb-key").placeholder = k && k.set ? `Clé enregistrée (…${k.end})` : "Colle ta clé TMDB"; } catch {}
+  }
+  document.querySelector('nav.tabs [data-view="v-settings"]').addEventListener("click", tmdbField);
+  $("#tmdb-save").onclick = async () => {
+    const v = $("#tmdb-key").value.trim();
+    if (!v) { D.toast("Colle d'abord ta clé TMDB."); return; }
+    try {
+      await D.post("/api/settings", { "tmdb.api_key": v });
+      await D.post("/api/studio/films/refresh");
+      $("#tmdb-key").value = ""; tmdbField();
+      D.toast("Clé TMDB enregistrée : les fiches des films se mettent à jour à l'ouverture de Jouer.", 5000);
+    } catch (e) { D.toast(e.message, 5000); }
+  };
+  $("#nf-add").onclick = () => document.querySelector('nav.tabs [data-view="v-lib"]').click();
+  $("#lib-prepare").onclick = () => document.querySelector('nav.tabs [data-view="v-studio"]').click();
+  document.querySelector('nav.tabs [data-view="v-lib"]').addEventListener("click", () => loadScenes());
+
   async function loadScenes() {
     let list = [];
     try { list = await D.api("/api/studio"); } catch (e) { return; }
-    const file = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
     const groups = new Map();
     list.forEach((p) => {
       const key = p.film ? p.film.wiki : "__autres";
       if (!groups.has(key)) groups.set(key, { key, film: p.film, scenes: [] });
       groups.get(key).scenes.push(p);
     });
-    const all = [...groups.values()].sort((a, b) => (a.key === "__autres") - (b.key === "__autres"));
-    if (!all.length) {
-      $("#nf-title").textContent = "Jouer"; $("#nf-meta").textContent = "";
-      $("#nf-synopsis").textContent = "Aucune scène pour l'instant : prépare-en une dans « Préparer », ou ajoute une vidéo sans voix.";
-      $("#nf-play").classList.add("hidden"); $("#nf-poster").innerHTML = ""; $("#nf-bg").style.backgroundImage = "";
-      $("#db-scenes").innerHTML = ""; $("#nf-films-row").classList.add("hidden"); $("#nf-scenes-title").textContent = "";
+    nfGroups = [...groups.values()].sort((a, b) => (a.key === "__autres") - (b.key === "__autres"));
+    if (!nfGroups.length) {
+      $("#nf-title").textContent = "Jouer"; $("#nf-meta").textContent = "Aucune scène pour l'instant : prépare-en une dans Préparer, ou ajoute une vidéo avec +";
+      $("#nf-play").classList.add("hidden"); $("#nf-info-btn").classList.add("hidden"); $("#nf-bgv").removeAttribute("src");
+      $("#nf-rows").innerHTML = ""; $("#nf-dots").innerHTML = ""; renderLibFilms();
       return;
     }
-    const pick = (nfUserPick && groups.get(nfPick)) || all[0];   // par défaut : le premier vrai film
-    nfPick = pick.key;
-    const posterOf = (g) => { const p = g.scenes.find((x) => x.film && x.film.poster); return p ? file(p, "poster.jpg") : ""; };
-    const nameOf = (g) => g.film ? g.film.title : (g.scenes.length > 1 ? "Autres scènes" : g.scenes[0].title);
-    // en grand : le film choisi
-    const poster = posterOf(pick);
-    $("#nf-bg").style.backgroundImage = poster ? `url("${poster}")` : "";
-    $("#nf-poster").innerHTML = poster ? `<img src="${poster}" alt="">` : `<span>${esc(nameOf(pick))}</span>`;
-    $("#nf-title").textContent = nameOf(pick);
-    const n = pick.scenes.length;
-    $("#nf-meta").innerHTML = [pick.film && pick.film.year ? `<b>${esc(pick.film.year)}</b>` : "", `${n} scène${n > 1 ? "s" : ""} à jouer`,
-      pick.film && pick.film.about ? esc(pick.film.about.replace(/,?\s*sorti en \d{4}/, "")) : ""].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
-    $("#nf-synopsis").textContent = pick.film && pick.film.synopsis ? pick.film.synopsis : "Choisis une scène, mets ton casque : la bande défile, à toi de jouer.";
-    $("#nf-play").classList.remove("hidden");
-    $("#nf-play").onclick = () => open(pick.scenes[0].id, { client: true });
-    $("#nf-play").lastChild.textContent = n > 1 ? "Jouer la première scène" : "Jouer la scène";
-    // ses scènes
-    $("#nf-scenes-title").textContent = pick.film ? `Les scènes de ${pick.film.title}` : "Scènes";
-    $("#db-scenes").innerHTML = pick.scenes.map((p, i) => `
-      <button class="scene-card" data-dub="${i}" title="Jouer cette scène">
-        <div class="poster"><video muted playsinline preload="metadata" src="${file(p, "ambiance.mp4")}#t=4"></video>
-          <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
-          <span class="dur">${fmt(p.duration)}</span></div>
-        <div class="sc-meta"><b>${esc(p.title)}</b>
-          <small>${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
-      </button>`).join("");
-    $("#db-scenes").querySelectorAll("[data-dub]").forEach((b) => (b.onclick = () => open(pick.scenes[b.dataset.dub].id, { client: true })));
-    // tous les films
-    $("#nf-films-row").classList.toggle("hidden", all.length < 2);
-    $("#nf-films").innerHTML = all.map((g) => {
-      const pp = posterOf(g);
-      return `<button class="nf-film${g.key === pick.key ? " on" : ""}" data-film="${esc(g.key)}" title="${esc(nameOf(g))}">
-        <div class="pp">${pp ? `<img src="${pp}" alt="">` : `<span class="ph">${esc(nameOf(g))}</span>`}</div>
-        <small>${esc(nameOf(g))}${g.film && g.film.year ? ` · ${esc(g.film.year)}` : ""}</small></button>`;
-    }).join("");
-    $("#nf-films").querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => {
-      nfPick = b.dataset.film; nfUserPick = true; loadScenes(); $("#nf-hero").scrollIntoView({ behavior: "smooth", block: "start" });
-    }));
+    nfShowHero(Math.min(nfHero, nfGroups.length - 1)); nfRotate();
+    // rangées façon Netflix : récents, puis les catégories connues (Marvel, Disney, Super-héros, Comédie…)
+    const films = nfGroups.filter((g) => g.film);
+    const rows = [];
+    if (films.length) rows.push(["Récemment ajoutés", films]);
+    const ORDER = ["Marvel", "DC", "Disney", "Super-héros", "Animation", "Comédie", "Action", "Aventure", "Science-fiction", "Horreur", "Drame", "Famille", "Films français"];
+    ORDER.forEach((c) => { const inCat = films.filter((g) => (g.film.cats || []).includes(c)); if (inCat.length) rows.push([c, inCat]); });
+    const others = nfGroups.find((g) => g.key === "__autres");
+    $("#nf-rows").innerHTML = rows.map(([title, gs], r) => `<section class="nf-row"><h3>${esc(title)}</h3><div class="nf-scroll">${gs.map((g) => {
+      const pp = nfPoster(g), k = nfGroups.indexOf(g);
+      return `<button class="nf-film" data-film="${k}" title="${esc(nfName(g))}"><div class="pp">${pp ? `<img src="${pp}" alt="${esc(nfName(g))}" loading="lazy">` : `<span class="ph">${esc(nfName(g))}</span>`}</div></button>`;
+    }).join("")}</div></section>`).join("") + (others ? `<section class="nf-row"><h3>Autres scènes</h3><div class="nf-scroll">${others.scenes.map((p) => `
+      <button class="nf-wide" data-scene="${esc(p.id)}" title="Jouer : ${esc(p.title)}"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video>
+        <b>${esc(p.title)}</b><small>${fmt(p.duration)}</small></button>`).join("")}</div></section>` : "");
+    $("#nf-rows").querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => nfSheet(nfGroups[b.dataset.film])));
+    $("#nf-rows").querySelectorAll("[data-scene]").forEach((b) => (b.onclick = () => open(b.dataset.scene, { client: true })));
+    renderLibFilms();
     // fiches pas encore cherchées : une à la fois (Wikipédia), puis on réaffiche
     const todo = list.filter((p) => !p.film_checked);
     if (todo.length && !nfAutoBusy) {
@@ -1380,16 +1475,16 @@
       const r = await D.post("/api/studio/import", { source: up.path, name: f.name });
       step("Prête", 1);
       D.toast(r.rythmo ? "Scène ajoutée avec sa bande rythmo" : "Vidéo ajoutée, sans bande rythmo (exporte la scène depuis Préparer pour l'avoir)", 5000);
-      await open(r.id, { client: true });
+      loadScenes();   // elle apparaît dans la Bibliothèque (et dans Jouer, rangée avec son film)
     } catch (e) { D.toast("Import impossible : " + e.message, 6000); }
     $("#db-up").classList.add("hidden");
     $("#db-drop").classList.remove("filled");
-    $("#db-drop-title").textContent = "Ajouter une scène";
+    $("#db-drop-title").textContent = "⬆ Importer une vidéo";
     $("#db-drop-sub").textContent = DROP_SUB;
     $("#db-file").value = "";
   }
   $("#db-file").addEventListener("change", (e) => importScene(e.target.files[0]));
-  const dbDrop = $("#db-home");   // la vidéo peut être glissée n'importe où sur la page
+  const dbDrop = $("#v-lib");   // la vidéo peut être glissée n'importe où sur la Bibliothèque
   ["dragenter", "dragover"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.remove("over"); }));
   dbDrop.addEventListener("drop", (e) => importScene(e.dataTransfer.files[0]));

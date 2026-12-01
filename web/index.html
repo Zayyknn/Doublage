@@ -32,27 +32,38 @@
   <section class="view on" id="v-dub">
     <div id="db-home" class="nf">
       <section class="nf-hero" id="nf-hero">
-        <div class="nf-bg" id="nf-bg"></div>
+        <video class="nf-bgv" id="nf-bgv" muted loop playsinline preload="auto"></video>
+        <img class="nf-bgi" id="nf-bgi" alt="">
         <div class="nf-hero-in">
-          <div class="nf-poster" id="nf-poster"></div>
-          <div class="nf-info">
-            <span class="nf-kicker">À toi de jouer</span>
-            <h1 id="nf-title">Jouer</h1>
-            <div class="nf-meta" id="nf-meta"></div>
-            <p class="nf-synopsis" id="nf-synopsis">Choisis une scène, mets ton casque : la bande défile, à toi de jouer.</p>
-            <div class="nf-actions"><button class="btn nf-play hidden" id="nf-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Jouer</button>
-        <label class="btn db-add" id="db-drop" title="Une scène exportée de Préparer, ou n'importe quelle vidéo déjà sans voix. Tu peux aussi la glisser ici.">
-          <input type="file" id="db-file" accept="video/mp4,video/*,.mp4,.mov,.mkv" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span id="db-drop-title">Ajouter une scène</span><small id="db-drop-sub" class="hidden"></small>
-        </label></div>
+          <img class="nf-logo hidden" id="nf-logo" alt="">
+          <h1 id="nf-title">Jouer</h1>
+          <div class="nf-meta" id="nf-meta"></div>
+          <div class="nf-actions">
+            <button class="nf-round hidden" id="nf-info-btn" title="Plus d'infos">i</button>
+            <button class="btn nf-play hidden" id="nf-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Jouer</span></button>
+            <button class="nf-round" id="nf-add" title="Ajouter une scène : choisir une vidéo dans la Bibliothèque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
         </div>
+        <div class="nf-dots" id="nf-dots"></div>
       </section>
-      <div class="status hidden" id="db-up"><div class="sep-prog"><div class="sep-line"><span id="db-up-step">Envoi…</span><b id="db-up-pct">0 %</b></div>
-        <div class="progress"><div id="db-up-bar"></div></div></div></div>
-      <section class="nf-row"><h3 id="nf-scenes-title">Scènes</h3><div class="nf-scroll scene-row" id="db-scenes"></div></section>
-      <section class="nf-row" id="nf-films-row"><h3>Films</h3><div class="nf-scroll" id="nf-films"></div></section>
+      <div id="nf-rows"></div>
+      <div id="db-scenes" class="hidden"></div>
+
+      <div class="nf-modal hidden" id="nf-modal">
+        <div class="nf-sheet">
+          <button class="nf-close" id="nf-close" title="Fermer">✕</button>
+          <div class="nf-sheet-top"><video id="nf-sheet-v" muted loop playsinline preload="auto"></video><img class="nf-bgi" id="nf-sheet-bgi" alt="">
+            <div class="nf-sheet-head"><img class="nf-logo hidden" id="nf-sheet-logo" alt=""><h2 id="nf-sheet-title"></h2>
+              <div class="nf-chips" id="nf-sheet-chips"></div></div></div>
+          <div class="nf-sheet-body">
+            <b class="nf-tag" id="nf-sheet-tag"></b>
+            <p class="nf-syn" id="nf-sheet-syn"></p>
+            <button class="nf-more hidden" id="nf-sheet-more">⌄ Afficher plus</button>
+            <h3>Scènes à jouer</h3>
+            <div class="nf-sheet-scenes" id="nf-sheet-scenes"></div>
+          </div>
+        </div>
+      </div>
     </div>
     <div id="db-editor-slot"></div>
   </section>
@@ -328,18 +339,38 @@
   <!-- ============================== BIBLIOTHÈQUE ============================== -->
   <section class="view" id="v-lib">
     <h1>Bibliothèque</h1>
-    <p class="lede">Tes vidéos doublées, à regarder ou télécharger.</p>
-    <div class="glass card hidden" id="lib-player-card">
-      <video id="lib-player" controls playsinline></video>
-      <div class="btns" id="lib-downloads"></div>
+    <p class="lede">Toutes vos vidéos, rangées par film. Un clic sur une affiche : ses scènes, prêtes à jouer.</p>
+    <div class="lib-actions">
+      <label class="btn primary lib-import" id="db-drop" title="Une scène exportée de Préparer, ou une vidéo déjà sans voix. Tu peux aussi la glisser sur la page.">
+        <input type="file" id="db-file" accept="video/mp4,video/*,.mp4,.mov,.mkv" hidden>
+        <span id="db-drop-title">⬆ Importer une vidéo</span><small id="db-drop-sub" class="hidden"></small>
+      </label>
+      <button class="btn" id="lib-prepare">🎙 Préparer une nouvelle vidéo</button>
     </div>
-    <div class="lib" id="lib"></div>
+    <div class="status hidden" id="db-up"><div class="sep-prog"><div class="sep-line"><span id="db-up-step">Envoi…</span><b id="db-up-pct">0 %</b></div>
+      <div class="progress"><div id="db-up-bar"></div></div></div></div>
+    <div class="lib-grid" id="lib-films"></div>
+    <div id="lib-old-wrap">
+      <h2 class="lib-old-title">Vidéos doublées automatiquement</h2>
+      <div class="glass card hidden" id="lib-player-card">
+        <video id="lib-player" controls playsinline></video>
+        <div class="btns" id="lib-downloads"></div>
+      </div>
+      <div class="lib" id="lib"></div>
+    </div>
   </section>
 
   <!-- ============================== RÉGLAGES ============================== -->
   <section class="view" id="v-settings">
     <h1>Réglages</h1>
     <p class="lede">Enregistrés sur ton PC, dans config.yaml.</p>
+
+    <div class="glass card">
+      <h2>Fiches des films (TMDB)</h2>
+      <p class="hint" style="margin-top:0">Pour l'onglet Jouer : le logo du titre, les grandes images de fond et les jaquettes en français. Il faut une clé gratuite : crée un compte sur themoviedb.org, puis Paramètres → API → « Clé d'API ». Sans clé, les fiches viennent de Wikipédia (jaquette et résumé seulement).</p>
+      <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
+      <div class="btns"><button class="btn small primary" id="tmdb-save">Enregistrer la clé</button></div>
+    </div>
 
     <div class="glass card">
       <h2>Traduction (IA)</h2>
