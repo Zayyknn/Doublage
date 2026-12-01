@@ -211,24 +211,22 @@
 
         <div class="who"><span>Je double</span><div id="st-who"></div></div>
 
-        <div class="transport">
-          <button class="btn small icon" id="st-prev" title="Réplique précédente">⏮</button>
-          <button class="btn small orig-only pro-only" id="st-orig" title="La scène d'origine, pour apprendre le rythme">▶ Original</button>
-          <button class="btn small" id="st-play" title="Sans les voix d'origine, avec vos prises">▶ Écouter</button>
-          <button class="btn small icon" id="st-next" title="Réplique suivante">⏭</button>
-          <button class="btn rec client-only" id="st-record"><i></i>Enregistrer</button>
-          <button class="btn hidden" id="st-pause" title="Pause (barre d'espace)">⏸ Pause</button>
-          <button class="btn danger hidden" id="st-stop">■ Stop</button>
+        <div class="controls">
+          <div class="ctl-main">
+            <button class="btn ctl icon" id="st-prev" title="Réplique précédente">⏮</button>
+            <button class="btn ctl orig-only pro-only" id="st-orig" title="La scène avec les voix d'origine : pour vérifier que les mots collent au texte">▶ Original</button>
+            <button class="btn ctl" id="st-play" title="Sans les voix d'origine, avec vos prises">▶ Écouter</button>
+            <button class="btn ctl icon" id="st-next" title="Réplique suivante">⏭</button>
+            <button class="btn ctl rec client-only" id="st-record" title="Enregistrer (touche R)"><i></i>Enregistrer</button>
+            <button class="btn ctl hidden" id="st-pause" title="Pause (barre d'espace)">⏸ Pause</button>
+            <button class="btn ctl danger hidden" id="st-stop" title="Stop (barre d'espace)">■ Stop</button>
+          </div>
+          <div class="ctl-side">
+            <button class="btn ctl icon ghost pro-only" id="st-intro-go" title="Voir la présentation des personnages">🎭</button>
+            <button class="btn ctl icon ghost pro-only" id="st-cine" title="Mode ciné : la vidéo en grand">▭</button>
+            <button class="btn ctl icon ghost" id="st-tv-go" title="Plein écran (télé)">⛶</button>
+          </div>
         </div>
-        <div class="btns" style="margin-top:8px">
-          <button class="btn small ghost pro-only" id="st-intro-go">Présentation des personnages</button>
-          <button class="btn small ghost" id="st-tv-go">⛶ Plein écran (télé)</button>
-        </div>
-        <label class="toggle pro-only" style="margin-top:6px"><span>Présentation au début<small>Logo puis les personnages quand on part du début de la vidéo</small></span>
-          <span class="switch"><input type="checkbox" id="st-intro-auto" checked><i></i></span></label>
-        <label class="toggle orig-only pro-only" style="margin-top:6px"><span>Voix d'origine en fond<small>Un guide discret dans tes écouteurs pendant que tu enregistres</small></span>
-          <span class="switch"><input type="checkbox" id="st-guide"><i></i></span></label>
-        <p class="hint pro-only" style="text-align:center;margin:4px 0 0">L'enregistrement part de l'endroit où tu es. Mets des écouteurs.</p>
       </div>
 
       <div class="glass card devices pro-only">
@@ -269,6 +267,15 @@
         <h2>Prises</h2>
         <div id="st-clips"></div>
         <button class="btn primary" id="st-export-mp4" style="margin-top:12px">⬇ Exporter la vidéo (MP4)</button>
+      </div>
+
+      <div class="glass card pro-only">
+        <h2>Options de lecture</h2>
+        <label class="toggle"><span>Présentation au début<small>Logo puis les personnages quand on part du début de la vidéo</small></span>
+          <span class="switch"><input type="checkbox" id="st-intro-auto" checked><i></i></span></label>
+        <label class="toggle orig-only"><span>Voix d'origine en fond<small>Un guide discret dans les écouteurs pendant une prise</small></span>
+          <span class="switch"><input type="checkbox" id="st-guide"><i></i></span></label>
+        <p class="hint" style="margin:6px 2px 0">Une prise part de l'endroit où on est dans la vidéo. Avec des écouteurs, c'est mieux.</p>
       </div>
 
       <div class="glass card pro-only">

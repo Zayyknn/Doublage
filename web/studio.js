@@ -1306,11 +1306,17 @@
   });
   loadScenes();
 
+  // ------------------------------------------------------------ Préparer : mode ciné
+  const CINE = "studio-cine";
+  const setCine = (on) => { editor.classList.toggle("cine", on); try { localStorage.setItem(CINE, on ? "1" : ""); } catch {} setTimeout(resize, 30); };
+  $("#st-cine").onclick = () => setCine(!editor.classList.contains("cine"));
+  try { if (localStorage.getItem(CINE)) editor.classList.add("cine"); } catch {}
+
   // ------------------------------------------------------------ Préparer : cartes repliables
   // Un clic sur le titre replie ou déplie la carte ; l'état est gardé. Dans Jouer, tout reste ouvert.
   const FOLD = "studio-folded";
   let folded = (() => { try { return JSON.parse(localStorage.getItem(FOLD)) || null; } catch { return null; } })()
-    || ["Micro et caméra", "Mixage"];
+    || ["Micro et caméra", "Options de lecture", "Mixage"];
   document.querySelectorAll("#st-editor .card:not(.stage)").forEach((card) => {
     const h = card.querySelector(":scope > h2");
     if (!h) return;
