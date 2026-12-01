@@ -34,6 +34,7 @@
       <section class="nf-hero" id="nf-hero">
         <video class="nf-bgv" id="nf-bgv" muted loop playsinline preload="auto"></video>
         <img class="nf-bgi" id="nf-bgi" alt="">
+        <img class="nf-pcard" id="nf-pcard" alt="">
         <div class="nf-hero-in">
           <img class="nf-logo hidden" id="nf-logo" alt="">
           <h1 id="nf-title">Jouer</h1>
@@ -45,6 +46,7 @@
           </div>
         </div>
         <div class="nf-dots" id="nf-dots"></div>
+        <button class="nf-fond" id="nf-fond" title="Fond de l'accueil : image du film, vidéo de la scène, ou l'image puis la vidéo"></button>
       </section>
       <div id="nf-rows"></div>
       <div id="db-scenes" class="hidden"></div>
@@ -370,6 +372,14 @@
       <p class="hint" style="margin-top:0">Pour l'onglet Jouer : le logo du titre, les grandes images de fond et les jaquettes en français. Il faut une clé gratuite : crée un compte sur themoviedb.org, puis Paramètres → API → « Clé d'API ». Sans clé, les fiches viennent de Wikipédia (jaquette et résumé seulement).</p>
       <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
       <div class="btns"><button class="btn small primary" id="tmdb-save">Enregistrer la clé</button></div>
+    </div>
+
+    <div class="glass card">
+      <h2>Accueil de Jouer</h2>
+      <label class="field"><span>Fond de l'accueil et des fiches</span>
+        <select id="fond-mode"><option value="image-video">L'image du film, puis la scène qui se joue</option>
+          <option value="video">La vidéo de la scène</option><option value="image">L'image du film seulement</option></select></label>
+      <p class="hint">Se change aussi avec le petit bouton en bas à gauche de l'accueil.</p>
     </div>
 
     <div class="glass card">

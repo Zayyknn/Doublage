@@ -200,7 +200,7 @@ def _film_done(meta: dict) -> bool:
     film = meta.get("film")
     if not film:
         return True
-    if "cats" not in film:
+    if "cats" not in film or film.get("v", 0) < films.FICHE_VERSION:
         return False
     return film.get("source") == "tmdb" or bool(film.get("tmdb_error")) or not str(load_key_or("tmdb.api_key", "") or "").strip()
 
@@ -251,7 +251,7 @@ def film_auto(project_id: str):
     meta = read(path, "meta.json", {})
     film = meta.get("film")
     has_tmdb = bool(str(load_key_or("tmdb.api_key", "") or "").strip())
-    if film and ("cats" not in film or meta.get("film_refresh")
+    if film and ("cats" not in film or meta.get("film_refresh") or film.get("v", 0) < films.FICHE_VERSION
                  or (has_tmdb and film.get("source") != "tmdb" and not film.get("tmdb_error"))):
         # fiche d'avant les catégories, ou clé TMDB ajoutée depuis : on la complète (logo, image de fond…)
         try:

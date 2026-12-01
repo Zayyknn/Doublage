@@ -665,3 +665,18 @@ body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on)
 .nf-sheet-head .nf-logo { max-height: 16vh; max-width: min(420px, 70%); margin-bottom: 14px; }
 .nf-hero-in h1.as-logo, .nf-sheet-head h2.as-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .nf-tag { display: block; font-size: 16px; margin: 4px 0 2px; }
+
+/* fiche ouverte : seule la fiche défile, pas la page derrière */
+html.nf-lock, html.nf-lock body { overflow: hidden; }
+.nf-modal { overscroll-behavior: contain; }
+.nf-logo.dark { filter: brightness(0) invert(1) drop-shadow(0 6px 24px rgba(0,0,0,.6)); }
+
+/* fond au choix : l'affiche agrandie et floutée quand on n'a pas d'image de fond officielle */
+.nf-bgi.poster { object-position: center 18%; }   /* l affiche en grand, nette (pas de flou) */
+.nf-fond { all: unset; cursor: pointer; position: absolute; z-index: 2; left: 4%; bottom: 18px; padding: 7px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 600;
+  color: rgba(255,255,255,.8); background: rgba(0,0,0,.4); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.18); }
+.nf-fond:hover { color: #fff; background: rgba(0,0,0,.6); }
+.nf-pcard { position: absolute; z-index: 1; right: 7%; top: 50%; transform: translateY(-50%) scale(.96); height: min(62%, 520px); aspect-ratio: 2 / 3; object-fit: cover;
+  border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); opacity: 0; transition: opacity .7s, transform .7s; pointer-events: none; }
+.nf-pcard.on { opacity: 1; transform: translateY(-50%) scale(1); }
+@media (max-width: 900px) { .nf-pcard { display: none; } }

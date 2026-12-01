@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 UA = {"User-Agent": "StudioRythmo/1.5 (application de doublage)"}
+FICHE_VERSION = 3   # 2 : logo du titre (Wikidata/Commons) ; 3 : affiche en 960 px (image de fond nette) ; une fiche plus ancienne est refaite
 # mots des noms de fichiers qui ne font pas partie du titre du film
 NOISE = {"bande", "rythmo", "scene", "scenes", "extrait", "vf", "vostfr", "hd", "fhd", "1080p", "720p", "mp4", "doublage",
          "monologue", "dialogue", "le", "la", "les", "de", "du", "des", "d", "l", "un", "une", "et"}
@@ -140,8 +141,9 @@ def details(qid: str) -> dict:
         if m:
             rating = m.group(1).replace(".", ","); break
     tmdb = next((str(v) for v in vals("P4947") if v), "")
+    logo_file = next((str(v) for v in vals("P154") if v), "")   # logo du titre (Wikimedia Commons), sans clé
     return {"genres": genres[:4], "studios": names["P272"][:3], "saga": (names["P179"] or [""])[0], "minutes": minutes,
-            "rating": rating, "cats": cats, "tmdb_id": tmdb}
+            "rating": rating, "cats": cats, "tmdb_id": tmdb, "logo_file": logo_file}
 
 
 # ------------------------------------------------------------------ TMDB (logo du titre, image de fond, jaquette fr)
@@ -173,6 +175,27 @@ def _save(url: str, target: Path) -> bool:
     return False
 
 
+def check_logo(path: Path) -> tuple[bool, bool]:
+    """(utilisable, foncé). Un logo doit avoir un fond transparent (sinon c'est un rectangle : on le jette) ;
+    un logo foncé (souvent noir) sera affiché en blanc sur le fond sombre de l'accueil."""
+    data = path.read_bytes() if path.exists() else b""
+    if data[1:4] != b"PNG":   # signature des fichiers PNG
+        path.unlink(missing_ok=True)
+        return False, False
+    try:
+        from PIL import Image
+        img = Image.open(path).convert("RGBA")
+        img.thumbnail((200, 200))
+        px = [p for p in img.getdata() if p[3] > 128]
+        if len(px) > 0.97 * img.width * img.height or not px:   # pas de transparence : pas un vrai logo
+            path.unlink(missing_ok=True)
+            return False, False
+        lum = sum(0.299 * r + 0.587 * g + 0.114 * b for r, g, b, _ in px) / (255 * len(px))
+        return True, lum < 0.35
+    except Exception:
+        return True, True   # sans Pillow : on l'affiche en blanc, lisible quoi qu'il arrive
+
+
 def tmdb_enrich(key: str, film: dict, folder: Path) -> dict:
     """Complète la fiche avec TMDB : résumé et genres en français, accroche, durée, note, logo, image de fond."""
     mid = film.get("tmdb_id")
@@ -190,7 +213,8 @@ def tmdb_enrich(key: str, film: dict, folder: Path) -> dict:
     back = pick(imgs.get("backdrops", []), [None, "fr", "en"])
     post = pick(imgs.get("posters", []), ["fr", "en", None])
     out = dict(film)
-    out["logo"] = bool(logo) and _save(base + "w500" + logo["file_path"], folder / "logo.png")
+    if logo and _save(base + "w500" + logo["file_path"], folder / "logo.png"):
+        out["logo"], out["logo_dark"] = check_logo(folder / "logo.png")
     out["backdrop"] = bool(back) and _save(base + "w1280" + back["file_path"], folder / "backdrop.jpg")
     if post and _save(base + "w500" + post["file_path"], folder / "poster.jpg"):
         out["poster"] = True
@@ -240,7 +264,7 @@ def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
         try:   # vignette de 500 px de large (taille standard de Wikimedia) (l'original fait souvent plusieurs Mo)
             poster = poster.split("?")[0]
             m = re.match(r"(https://upload\.wikimedia\.org/wikipedia/[^/]+)/(\w/\w\w)/([^/]+)$", poster)
-            urls = ([f"{m.group(1)}/thumb/{m.group(2)}/{m.group(3)}/500px-{m.group(3)}"] if m else []) + [poster]
+            urls = ([f"{m.group(1)}/thumb/{m.group(2)}/{m.group(3)}/{w}px-{m.group(3)}" for w in (960, 500)] if m else []) + [poster]   # la plus grande qui existe : elle sert aussi d image de fond
             data = b""
             for u in urls:
                 try:
@@ -261,7 +285,12 @@ def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
         except Exception:
             pass
     film = {"title": name, "wiki": title, "year": year.group(0) if year else "", "about": description,
-            "synopsis": summary.get("extract", ""), "poster": saved, "logo": False, "backdrop": False, "tagline": "", **extra}
+            "synopsis": summary.get("extract", ""), "poster": saved, "logo": False, "backdrop": False, "tagline": "", **extra,
+            "v": FICHE_VERSION}
+    if film.get("logo_file"):   # logo du titre depuis Wikimedia Commons (converti en PNG de 800 px de large)
+        if _save("https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(film["logo_file"])
+                 + "?width=800", folder / "logo.png"):
+            film["logo"], film["logo_dark"] = check_logo(folder / "logo.png")
     if tmdb_key:
         try:
             film = tmdb_enrich(tmdb_key, film, folder)

@@ -1305,25 +1305,54 @@
   const nfAbout = (g) => g.film && g.film.about ? g.film.about.replace(/,?\s*sorti(e)? en \d{4}/, "").trim() : "";
   function nfVideo(v, p) {      // la scène en fond, muette, à partir du premier tiers
     const src = sceneFile(p, "ambiance.mp4");
-    if (v.dataset.src === src) { v.play().catch(() => {}); return; }
+    v._want = true;   // remis à false quand on passe à l'image : un chargement en retard ne doit pas la recouvrir
+    if (v.dataset.src === src) { if (v.readyState >= 2) v.classList.add("on"); v.play().catch(() => {}); return; }
     v.classList.remove("on"); v.dataset.src = src; v.src = src;
     v.onloadedmetadata = () => { try { v.currentTime = Math.min((v.duration || 0) * 0.3, 20); } catch {} };
-    v.onloadeddata = () => { v.classList.add("on"); v.play().catch(() => {}); };
+    v.onloadeddata = () => { if (!v._want) return; v.classList.add("on"); v.play().catch(() => {}); };
   }
   // image de fond / logo TMDB d'un film (sinon la vidéo de la scène et le titre en texte)
   const nfArt = (g, name) => { const p = g.scenes.find((x) => x.film && x.film[name === "logo.png" ? "logo" : "backdrop"]);
     return p ? sceneFile(p, name) + "?v=" + encodeURIComponent(p.film.tmdb_id || "") : ""; };
+  // Fond de l'accueil et de la fiche, au choix (Réglages, ou le bouton en bas à gauche de l'accueil) :
+  // « image-video » (défaut) l'image du film puis la scène qui se joue, « video » la scène seule, « image » l'image seule.
+  // L'image : celle de fond du film si on l'a (TMDB), sinon son affiche, agrandie et floutée.
+  const FOND = "studio-fond-accueil";
+  const nfMode = () => { try { return localStorage.getItem(FOND) || "image-video"; } catch { return "image-video"; } };
+  const FOND_TXT = { "image-video": "🖼 → 🎬 Image puis vidéo", video: "🎬 Vidéo de la scène", image: "🖼 Image du film" };
   function nfBackdrop(img, video, g) {
-    const bg = nfArt(g, "backdrop.jpg");
-    if (bg) {
-      video.pause(); video.classList.remove("on");
-      if (img.dataset.src !== bg) { img.classList.remove("on"); img.dataset.src = bg; img.onload = () => img.classList.add("on"); img.src = bg; }
-      else img.classList.add("on");
-    } else { img.classList.remove("on"); img.dataset.src = ""; nfVideo(video, g.scenes[0]); }
+    const back = nfArt(g, "backdrop.jpg"), poster = nfPoster(g);
+    const src = back || poster, mode = src ? nfMode() : "video";
+    clearTimeout(img._t);
+    const tok = (img._tok = (img._tok || 0) + 1);   // les minuteries d'un ancien affichage n'agissent plus
+    img.classList.toggle("poster", !back);
+    // sans image de fond officielle : l'affiche nette par-dessus son flou (accueil seulement)
+    const card = img.id === "nf-bgi" ? $("#nf-pcard") : null;
+    const showCard = () => { if (card) card.classList.remove("on"); };   // l affiche est déjà en grand, nette : pas de double
+    if (mode === "video") { img.classList.remove("on"); showCard(false); nfVideo(video, g.scenes[0]); return; }
+    video._want = false; video.pause(); video.classList.remove("on");
+    showCard(true);
+    if (img.dataset.src !== src) { img.classList.remove("on"); img.dataset.src = src; img.onload = () => img.classList.add("on"); img.src = src; }
+    else img.classList.add("on");
+    if (mode === "image-video") {   // quelques secondes d'image, puis la scène prend le relais
+      img._t = setTimeout(() => {
+        if (img._tok !== tok) return;
+        nfVideo(video, g.scenes[0]);
+        video.addEventListener("playing", () => { if (img._tok === tok) { img.classList.remove("on"); showCard(false); } }, { once: true });
+      }, 4000);
+    }
+  }
+  function nfFondButton() { $("#nf-fond").textContent = FOND_TXT[nfMode()]; if ($("#fond-mode")) $("#fond-mode").value = nfMode(); }
+  function nfSetFond(m) {
+    try { localStorage.setItem(FOND, m); } catch {}
+    nfFondButton();
+    if (nfGroups.length) { $("#nf-bgv").dataset.src = ""; nfShowHero(nfHero); }
   }
   function nfLogo(img, title, g) {
     const logo = nfArt(g, "logo.png");
+    const pf = g.scenes.find((x) => x.film && x.film.logo);
     img.classList.toggle("hidden", !logo); title.classList.toggle("as-logo", !!logo);
+    img.classList.toggle("dark", !!(pf && pf.film.logo_dark));   // logo noir : affiché en blanc
     if (logo) { img.src = logo; img.alt = nfName(g); }
   }
   function nfShowHero(k) {
@@ -1342,6 +1371,11 @@
     $("#nf-dots").innerHTML = nfGroups.length > 1 ? nfGroups.map((_, i) => `<i class="${i === nfHero ? "on" : ""}" data-h="${i}"></i>`).join("") : "";
     $("#nf-dots").querySelectorAll("[data-h]").forEach((d) => (d.onclick = () => { nfShowHero(Number(d.dataset.h)); nfRotate(); }));
   }
+  setTimeout(() => {
+    $("#nf-fond").onclick = () => { const order = ["image-video", "video", "image"]; nfSetFond(order[(order.indexOf(nfMode()) + 1) % 3]); };
+    if ($("#fond-mode")) $("#fond-mode").onchange = (e) => nfSetFond(e.target.value);
+    nfFondButton();
+  }, 0);
   function nfRotate() {         // un film après l'autre en grand, toutes les 14 s
     clearInterval(nfTimer);
     if (nfGroups.length > 1) nfTimer = setInterval(() => {
@@ -1364,6 +1398,7 @@
     syn.textContent = g.film && g.film.synopsis ? g.film.synopsis : "Mets ton casque, choisis ta scène : la bande défile, à toi de jouer.";
     syn.classList.remove("open");
     $("#nf-modal").classList.remove("hidden");
+    document.documentElement.classList.add("nf-lock");   // la page derrière ne défile plus
     requestAnimationFrame(() => $("#nf-sheet-more").classList.toggle("hidden", syn.scrollHeight <= syn.clientHeight + 2));
     $("#nf-sheet-more").onclick = () => { syn.classList.toggle("open"); $("#nf-sheet-more").textContent = syn.classList.contains("open") ? "⌃ Afficher moins" : "⌄ Afficher plus"; };
     $("#nf-sheet-more").textContent = "⌄ Afficher plus";
@@ -1377,7 +1412,7 @@
       open(g.scenes[r.dataset.sc].id, { client: true });
     }));
   }
-  function nfClose() { $("#nf-modal").classList.add("hidden"); $("#nf-sheet-v").pause(); }
+  function nfClose() { $("#nf-modal").classList.add("hidden"); $("#nf-sheet-v").pause(); document.documentElement.classList.remove("nf-lock"); }
   document.body.appendChild($("#nf-modal"));   // la fiche s'ouvre aussi depuis la Bibliothèque
   $("#nf-close").onclick = nfClose;
   $("#nf-modal").addEventListener("click", (e) => { if (e.target.id === "nf-modal") nfClose(); });
