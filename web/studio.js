@@ -679,7 +679,8 @@
         <button class="pic" data-portrait="${s.id}" title="Prendre l'image affichée en ce moment dans la vidéo">${img ? `<img src="${img}" alt="">` : "<span>📷</span>"}</button>
         <div class="who-col"><input type="text" value="${esc(s.name)}" data-sp="${s.id}" maxlength="30">
           <small>${n} réplique${n > 1 ? "s" : ""} · ${c} prise${c > 1 ? "s" : ""}${typeof s.portrait === "number" ? ` · image à ${fmt(s.portrait)} <a href="#" data-auto="${s.id}">auto</a>` : " · image auto"}</small></div>
-        <label class="in-intro" title="Montrer ce personnage dans la présentation"><input type="checkbox" data-intro="${s.id}"${s.intro === false ? "" : " checked"}><span>Présentation</span></label></div>`;
+        <label class="in-intro" title="Montrer ce personnage dans la présentation"><input type="checkbox" data-intro="${s.id}"${s.intro === false ? "" : " checked"}><span>Présentation</span></label>
+        ${proj.speakers.length > 1 ? `<button class="btn small icon ghost danger" data-del="${s.id}" title="Supprimer ce personnage">🗑</button>` : ""}</div>`;
     }).join("");
     $("#st-people").querySelectorAll("[data-portrait]").forEach((b) => (b.onclick = async () => {
       const s = speaker(Number(b.dataset.portrait));
@@ -693,6 +694,26 @@
       delete speaker(Number(a.dataset.auto)).portrait;
       await save({ speakers: proj.speakers });
       portraits = new Map(); grabPortraits(proj); renderPeople();
+    }));
+    // Supprimer un personnage (détecté en trop) : ses répliques passent au personnage choisi, ses prises doivent être supprimées avant
+    $("#st-people").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+      const s = speaker(Number(b.dataset.del));
+      if (proj.clips.some((k) => k.sp === s.id)) { D.toast(`${s.name} a des prises : supprime-les d'abord (carte Prises).`, 4500); return; }
+      const others = proj.speakers.filter((x) => x.id !== s.id);
+      const n = proj.words.filter((w) => w.sp === s.id).length;
+      let to = others[0];
+      if (n && others.length > 1) {
+        const pick = prompt(`Supprimer ${s.name}. À qui donner ses répliques ?\n` + others.map((x, i) => `${i + 1}. ${x.name}`).join("\n"), "1");
+        if (pick === null) return;
+        to = others[Math.min(others.length, Math.max(1, Number(pick) || 1)) - 1];
+      } else if (!confirm(n ? `Supprimer ${s.name} ? Ses répliques passent à ${to.name}.` : `Supprimer ${s.name} ?`)) return;
+      proj.words.forEach((w) => { if (w.sp === s.id) w.sp = to.id; });
+      proj.speakers = others;
+      if (who === s.id) who = to.id;
+      await save({ words: proj.words, speakers: proj.speakers });
+      refresh(); renderWho(); renderLines(); renderClips();
+      portraits = new Map(); grabPortraits(proj); renderPeople();
+      D.toast(`${s.name} supprimé` + (n ? ` : ses répliques sont à ${to.name}` : ""));
     }));
     $("#st-people").querySelectorAll("[data-intro]").forEach((el) => el.addEventListener("change", async () => {
       const s = speaker(Number(el.dataset.intro));
