@@ -1167,15 +1167,18 @@
   async function loadScenes() {
     let list = [];
     try { list = await D.api("/api/studio"); } catch (e) { return; }
-    $("#db-scenes").innerHTML = list.map((p, i) => `
-      <div class="glass lib-item">
-        <div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M7 8v8M17 6v12M2 11v2M22 10v4"/></svg></div>
-        <div class="meta"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""} · ${p.clips} prise${p.clips > 1 ? "s" : ""}</small></div>
-        <button class="btn small primary" style="width:auto;padding:8px 16px;font-size:14px" data-dub="${i}">Doubler</button>
-      </div>`).join("");
+    const file = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
+    $("#db-scenes").innerHTML = list.length ? list.map((p, i) => `
+      <button class="scene-card" data-dub="${i}" title="Jouer cette scène">
+        <div class="poster"><video muted playsinline preload="metadata" src="${file(p, "ambiance.mp4")}#t=4"></video>
+          <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
+          <span class="dur">${fmt(p.duration)}</span></div>
+        <div class="sc-meta"><b>${esc(p.title)}</b>
+          <small>${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
+      </button>`).join("") : `<div class="empty-scenes">Aucune scène pour l'instant.<br><small>Prépare-en une dans « Préparer », ou ajoute une vidéo sans voix avec « Ajouter une scène ».</small></div>`;
     $("#db-scenes").querySelectorAll("[data-dub]").forEach((b) => (b.onclick = () => open(list[b.dataset.dub].id, { client: true })));
   }
-  const DROP_SUB = "La scène exportée du Studio (avec sa bande rythmo) ou n'importe quelle vidéo déjà sans voix · ou glisse-la ici";
+  const DROP_SUB = "";
   async function importScene(f) {
     if (!f) return;
     $("#db-drop").classList.add("filled");
@@ -1188,17 +1191,17 @@
       step("Préparation de la scène…", 0.95);
       const r = await D.post("/api/studio/import", { source: up.path, name: f.name });
       step("Prête", 1);
-      D.toast(r.rythmo ? "Scène importée avec sa bande rythmo" : "Vidéo importée, sans bande rythmo (exporte la scène depuis le Studio pour l'avoir)", 5000);
+      D.toast(r.rythmo ? "Scène ajoutée avec sa bande rythmo" : "Vidéo ajoutée, sans bande rythmo (exporte la scène depuis Préparer pour l'avoir)", 5000);
       await open(r.id, { client: true });
     } catch (e) { D.toast("Import impossible : " + e.message, 6000); }
     $("#db-up").classList.add("hidden");
     $("#db-drop").classList.remove("filled");
-    $("#db-drop-title").textContent = "Choisir un MP4";
+    $("#db-drop-title").textContent = "Ajouter une scène";
     $("#db-drop-sub").textContent = DROP_SUB;
     $("#db-file").value = "";
   }
   $("#db-file").addEventListener("change", (e) => importScene(e.target.files[0]));
-  const dbDrop = $("#db-drop");
+  const dbDrop = $("#db-home");   // la vidéo peut être glissée n'importe où sur la page
   ["dragenter", "dragover"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.remove("over"); }));
   dbDrop.addEventListener("drop", (e) => importScene(e.dataTransfer.files[0]));

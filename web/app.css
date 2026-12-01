@@ -161,6 +161,29 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 
 /* Bibliothèque */
 .lib { display: grid; gap: 10px; }
+/* onglet Jouer : en-tête avec le bouton d'ajout, puis les scènes en vignettes */
+.db-head { margin-bottom: 20px; }   /* le bouton sous le texte : le coin haut droit est pris par « Mettre à jour » */
+.db-head .lede { margin-bottom: 14px; }
+.db-add { width: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin-left: 4px; cursor: pointer; white-space: nowrap; }
+.db-add svg { width: 18px; height: 18px; }
+#db-home.over { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: var(--radius); }
+#db-up { margin: 0 0 16px; }
+.scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.scene-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden;
+  background: var(--glass); border: 1px solid var(--line); transition: transform .18s, border-color .18s, background .18s; }
+.scene-card:hover, .scene-card:focus-visible { transform: translateY(-3px); border-color: var(--accent); background: var(--glass-strong); }
+.scene-card .poster { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+.scene-card .poster video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: cover; display: block; margin: 0; border-radius: 0; pointer-events: none; }
+.scene-card .play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,.92); color: #14121f; box-shadow: 0 8px 30px rgba(0,0,0,.45); opacity: .9; transition: transform .18s, opacity .18s; }
+.scene-card .play svg { width: 26px; height: 26px; margin-left: 3px; }
+.scene-card:hover .play { transform: scale(1.08); opacity: 1; }
+.scene-card .dur { position: absolute; right: 10px; bottom: 10px; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 600;
+  background: rgba(0,0,0,.65); color: #fff; }
+.scene-card .sc-meta { padding: 14px 16px 16px; }
+.scene-card .sc-meta b { display: block; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-card .sc-meta small { color: var(--muted); }
+.empty-scenes { grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
 .lib-item { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .lib-item .thumb { width: 46px; height: 46px; border-radius: 12px; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, rgba(139,123,255,.35), rgba(79,214,255,.25)); }
 .lib-item .meta { flex: 1; min-width: 0; }
