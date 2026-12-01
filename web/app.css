@@ -465,6 +465,10 @@ nav.tabs button { position: relative; }
 .cam.br { right: 12px; bottom: 12px; } .cam.bl { left: 12px; bottom: 12px; } .cam.tr { right: 12px; top: 12px; } .cam.tl { left: 12px; top: 12px; }
 .cam video { width: 100% !important; height: 100% !important; max-height: none !important; object-fit: cover; margin: 0; border-radius: 0; display: block; }
 .cam.mirror video { transform: scaleX(-1); }
+.cam .cam-replay { position: absolute; inset: 0; display: none; }
+.cam.replay { display: block !important; }   /* même webcam éteinte : la prise filmée se revoit */
+.cam.replay .cam-replay { display: block; }
+.cam.replay #st-cam { visibility: hidden; }
 .cam-btn { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff;
   font-size: 15px; cursor: pointer; opacity: 0; transition: opacity .2s; }
 .cam:hover .cam-btn { opacity: 1; }

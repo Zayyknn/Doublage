@@ -19,6 +19,7 @@
   let mode = "idle";            // idle | orig | play | countdown | record
   let countdownEnd = 0, recFrom = 0, recTo = 0, recStart = 0, playStart = 0;
   let stream = null, recorder = null, chunks = [];
+  let recWithCam = false;     // la prise en cours filme aussi la webcam
   const pool = new Map();       // id de prise -> <audio>
   const vocals = new Audio();   // voix d'origine : guide, ou personnes non doublées
   const url = (name) => `/api/studio/${encodeURIComponent(proj.id)}/file/${name.split("/").map(encodeURIComponent).join("/")}`;
@@ -418,6 +419,24 @@
       }
     }
     pool.forEach((a, id) => { if (!active.has(id) && !a.paused) a.pause(); });
+    // À l'écoute : l'image filmée pendant la prise repasse dans le cadre de la caméra, calée sur sa voix
+    let shown = null;
+    if (running && mode === "play") {
+      for (const p of parts) {
+        if (!p.clip.cam || t < p.a || t >= p.b) continue;
+        const target = t - p.clip.at - latency();
+        if (target >= 0) { shown = { clip: p.clip, target }; break; }
+      }
+    }
+    if (shown) {
+      const src = url("clips/" + shown.clip.file);
+      if (camPlay.dataset.src !== src) { camPlay.dataset.src = src; camPlay.src = src; }
+      if (Math.abs(camPlay.currentTime - shown.target) > 0.2) camPlay.currentTime = shown.target;
+      if (camPlay.paused) camPlay.play().catch(() => {});
+      camBox.classList.add("replay");
+    } else if (camBox.classList.contains("replay")) {
+      camBox.classList.remove("replay"); camPlay.pause();
+    }
     // voix d'origine : guide pendant l'enregistrement, ou personnes non doublées à l'écoute
     let vol = 0;
     if (running && mode === "record" && $("#st-guide").checked) vol = 0.3;
@@ -607,6 +626,12 @@
   $("#st-next").onclick = () => jump(1);
 
   // ------------------------------------------------------------ enregistrement
+  function videoMime() {        // prise filmée : la voix et l'image de la webcam dans le même fichier (toujours synchrones)
+    for (const t of ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"]) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+    }
+    return "";
+  }
   function mimeType() {
     for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
@@ -633,8 +658,14 @@
     }
     recFrom = video.currentTime;
     chunks = []; playStart = 0;
-    const type = mimeType();
-    recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    // Webcam allumée : on la filme pendant la prise, pour la revoir à l'écoute
+    const vtype = cam && cam.getVideoTracks().length ? videoMime() : "";
+    recWithCam = !!vtype;
+    const type = vtype || mimeType();
+    const recStream = recWithCam ? new MediaStream([...stream.getAudioTracks(), ...cam.getVideoTracks()]) : stream;
+    const opts = type ? { mimeType: type } : {};
+    if (recWithCam) Object.assign(opts, { videoBitsPerSecond: 2500000, audioBitsPerSecond: 160000 });
+    recorder = new MediaRecorder(recStream, opts);
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = saveTake;
     recStart = performance.now();
@@ -663,11 +694,11 @@
   async function saveTake() {
     const from = recFrom, to = recTo;
     if (!chunks.length || !playStart || to - from < 0.3) return;
-    const type = recorder.mimeType || "audio/webm";
+    const type = recorder.mimeType || (recWithCam ? "video/webm" : "audio/webm");
     const blob = new Blob(chunks, { type });
     const at = from - (playStart - recStart) / 1000;    // instant de la vidéo qui correspond au début du fichier
     const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
-    const q = new URLSearchParams({ sp: who, start: from.toFixed(3), end: to.toFixed(3), at: at.toFixed(3), ext });
+    const q = new URLSearchParams({ sp: who, start: from.toFixed(3), end: to.toFixed(3), at: at.toFixed(3), ext, cam: recWithCam ? 1 : 0 });
     try {
       const res = await fetch(`/api/studio/${encodeURIComponent(proj.id)}/clips?${q}`, { method: "POST", body: blob });
       if (!res.ok) throw new Error((await res.json()).detail);
@@ -1115,6 +1146,9 @@
   // Retour de la webcam : ton image par-dessus la scène (dans l'écran, donc aussi en plein écran télé)
   let cam = null;
   const camBox = $("#st-cam-box");
+  const camPlay = document.createElement("video");   // relecture de l'image filmée pendant une prise
+  camPlay.muted = true; camPlay.playsInline = true; camPlay.preload = "auto"; camPlay.className = "cam-replay";
+  camBox.appendChild(camPlay);
   function camLook() {
     camBox.className = "cam " + (prefs.corner || "tr") + ($("#st-cam-mirror").checked ? " mirror" : "") + (cam ? "" : " hidden");
     camBox.style.setProperty("--cam-w", (prefs.size || 24) + "%");

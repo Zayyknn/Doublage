@@ -418,7 +418,8 @@ def delete_project(project_id: str):
 # ------------------------------------------------------------------ prises
 
 @router.post("/{project_id}/clips")
-async def add_clip(project_id: str, request: Request, sp: int, start: float, end: float, at: float, ext: str = "webm"):
+async def add_clip(project_id: str, request: Request, sp: int, start: float, end: float, at: float, ext: str = "webm",
+                   cam: int = 0):
     """Une prise : la personne `sp`, enregistrée de `start` à `end` (temps de la vidéo).
     `at` : temps de la vidéo qui correspond au tout début du fichier audio."""
     path = project(project_id)
@@ -437,7 +438,7 @@ async def add_clip(project_id: str, request: Request, sp: int, start: float, end
         target.unlink()
         raise HTTPException(422, "L'enregistrement est vide : vérifie l'accès au micro.")
     clip = {"id": clip_id, "sp": int(sp), "file": target.name, "from": round(start, 3), "to": round(end, 3),
-            "at": round(at, 3), "created": time.time()}
+            "at": round(at, 3), "created": time.time(), **({"cam": True} if cam else {})}   # cam : la prise contient aussi l'image de la webcam
     with lock:
         clips = read(path, "clips.json", [])
         clips.append(clip)
