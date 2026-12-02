@@ -63,10 +63,10 @@ def write(path: Path, name: str, data):
 
 # ------------------------------------------------------------------ préparation
 
-def _separate_and_transcribe():
-    """La transcription du moteur, avec la séparation des voix forcée : elle produit aussi l'ambiance."""
+def _demucs_transcribe():
+    """Secours : la transcription du moteur avec sa propre séparation des voix (Demucs), qui produit aussi l'ambiance."""
     if find_spec("demucs") is None:
-        raise RuntimeError("La séparation voix / ambiance (Demucs) n'est pas installée. "
+        raise RuntimeError("La séparation voix / ambiance n'a pas pu se faire, et son secours (Demucs) n'est pas installé. "
                            "Relance Studio Rythmo : l'installation se répare automatiquement.")
     before = load_key_or("demucs", False)
     update_key("demucs", True)
@@ -76,6 +76,28 @@ def _separate_and_transcribe():
         update_key("demucs", before)
     if not Path(_BACKGROUND_AUDIO_FILE).exists():
         raise RuntimeError("L'ambiance n'a pas pu être séparée des voix.")
+
+
+def _separate_and_transcribe(project_dir: Path):
+    """Une seule séparation des voix : Mel-RoFormer en pleine qualité sur le son d'origine, et la transcription lit
+    directement ces voix (avant, Demucs refaisait une séparation pour elle). Demucs ne sert plus qu'en secours."""
+    from core._1_ytdlp import find_media_file
+    media = Path(find_media_file()[0])
+    project_dir.mkdir(parents=True, exist_ok=True)
+    hq_ambiance, hq_vocals = project_dir / "_ambiance.wav", project_dir / "_vocals.wav"
+    error_file = project_dir / "_separation_error.txt"
+    error_file.unlink(missing_ok=True)
+    try:
+        core.separate_voices(media, hq_ambiance, hq_vocals)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"[:300]   # affiché dans Mixage : le repli ne doit pas passer inaperçu
+        print(f"Séparation haute qualité impossible, repli sur Demucs : {error}")
+        error_file.write_text(error, encoding="utf-8")
+        for f in (hq_ambiance, hq_vocals):
+            f.unlink(missing_ok=True)
+        _demucs_transcribe()
+        return
+    import_module("core._2_asr").transcribe(vocals=hq_vocals)
 
 
 def _build(project_dir: Path, title: str):
@@ -90,17 +112,15 @@ def _build(project_dir: Path, title: str):
     video = ["-c:v", "copy"] if h264 else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
     core.ffmpeg("-i", str(media), "-map", "0:v:0", "-map", "0:a:0", *video, "-c:a", "aac", "-b:a", "160k",
                 "-movflags", "+faststart", str(project_dir / "original.mp4"))
-    # Ambiance sans les voix : BS-RoFormer sur le son d'origine en pleine qualité. La séparation Demucs de la
-    # transcription (mono, 32 kHz, MP3) ne sert plus que de repli.
-    ambiance, vocals, separation = Path(_BACKGROUND_AUDIO_FILE), Path(_VOCAL_AUDIO_FILE), "demucs"
-    separation_error = None
-    try:
-        hq_ambiance, hq_vocals = project_dir / "_ambiance.wav", project_dir / "_vocals.wav"
-        core.separate_voices(media, hq_ambiance, hq_vocals)
-        ambiance, vocals, separation = hq_ambiance, hq_vocals, "roformer"
-    except Exception as exc:
-        separation_error = f"{type(exc).__name__}: {exc}"[:300]  # affiché dans Mixage : le repli ne doit pas passer inaperçu
-        print(f"Séparation haute qualité impossible, repli sur Demucs : {separation_error}")
+    # Ambiance sans les voix : celle de la séparation RoFormer faite pour la transcription, ou celle de Demucs (secours)
+    hq_ambiance, hq_vocals = project_dir / "_ambiance.wav", project_dir / "_vocals.wav"
+    error_file = project_dir / "_separation_error.txt"
+    if hq_ambiance.exists() and hq_vocals.exists():
+        ambiance, vocals, separation, separation_error = hq_ambiance, hq_vocals, "roformer", None
+    else:
+        ambiance, vocals, separation = Path(_BACKGROUND_AUDIO_FILE), Path(_VOCAL_AUDIO_FILE), "demucs"
+        separation_error = error_file.read_text(encoding="utf-8") if error_file.exists() else "séparation haute qualité absente"
+    error_file.unlink(missing_ok=True)
     core.ffmpeg("-i", str(project_dir / "original.mp4"), "-i", str(ambiance), "-map", "0:v:0", "-map", "1:a:0",
                 "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart",
                 str(project_dir / "ambiance.mp4"))
@@ -141,8 +161,8 @@ def _speakers(project_dir: Path, num: int = -1, progress=None):
     write(project_dir, "meta.json", meta)
 
 
-@router.post("", status_code=202)
-def create(data: dict = Body(...)):
+def _start_prep(data: dict) -> str:
+    """Lance la préparation d'une vidéo envoyée (4 étapes) ; renvoie l'identifiant de la future scène."""
     with engine.operation_lock:
         if engine.runner.is_active:
             raise HTTPException(409, "Un traitement est déjà en cours.")
@@ -154,6 +174,8 @@ def create(data: dict = Body(...)):
         count = int(data.get("speakers", -1) or -1)
         title = re.sub(r"[^\w .()'-]", "", source.stem).strip() or "Projet"
         project_id = f"{title[:80]} {time.strftime('%d-%m %Hh%M')}"
+        if (STUDIO / project_id).exists():   # deux vidéos du même nom dans la même minute
+            project_id = f"{title[:76]} {time.strftime('%d-%m %Hh%M')} {uuid.uuid4().hex[:3]}"
         project_dir = STUDIO / project_id
 
         def prepare():
@@ -163,11 +185,120 @@ def create(data: dict = Body(...)):
 
         engine.runner.start([
             (STEP_LABELS[0], prepare),
-            (STEP_LABELS[1], _separate_and_transcribe),
+            (STEP_LABELS[1], lambda: _separate_and_transcribe(project_dir)),
             (STEP_LABELS[2], lambda: _build(project_dir, title)),
             (STEP_LABELS[3], lambda: _speakers(project_dir, count)),
         ])
-        return {"id": project_id}
+        return project_id
+
+
+@router.post("", status_code=202)
+def create(data: dict = Body(...)):
+    return {"id": _start_prep(data)}
+
+
+# File de préparation tenue par le serveur : elle continue même si la page est fermée ou rechargée, et les
+# modèles d'IA restent chargés d'une vidéo à l'autre (libérés à la fin de la file).
+QUEUE = {"waiting": [], "current": None, "done": [], "failed": [], "running": False, "total": 0}
+queue_lock = threading.Lock()
+
+
+def _queue_state():
+    with queue_lock:
+        return {"running": QUEUE["running"], "current": QUEUE["current"], "total": QUEUE["total"],
+                "waiting": [item["name"] for item in QUEUE["waiting"]],
+                "done": list(QUEUE["done"]), "failed": list(QUEUE["failed"]),
+                "position": len(QUEUE["done"]) + len(QUEUE["failed"]) + (1 if QUEUE["current"] else 0)}
+
+
+def _warm(on: bool):
+    try:
+        from core.asr_backend import qwen_asr_local
+        (qwen_asr_local.keep_warm if on else qwen_asr_local.release_warm)()
+    except Exception as exc:
+        print(f"Modèles de transcription : {exc}")
+    (core.keep_warm if on else core.release_warm)()
+
+
+def _queue_worker():
+    _warm(True)
+    try:
+        while True:
+            with queue_lock:
+                if not QUEUE["waiting"]:
+                    QUEUE["current"] = None
+                    break
+                item = QUEUE["waiting"].pop(0)
+                QUEUE["current"] = item["name"]
+            while engine.runner.is_active:   # une préparation lancée autrement : on attend qu'elle finisse
+                time.sleep(1)
+            try:
+                project_id = _start_prep(item)
+            except HTTPException as exc:
+                with queue_lock:
+                    QUEUE["failed"].append({"name": item["name"], "error": exc.detail})
+                continue
+            while engine.runner.is_active:
+                time.sleep(1)
+            if engine.runner.state != "completed":
+                with queue_lock:
+                    QUEUE["failed"].append({"name": item["name"], "error": engine.runner.error_msg or "Préparation arrêtée."})
+                if engine.runner.state == "stopped":   # arrêt demandé : le reste de la file est abandonné
+                    with queue_lock:
+                        QUEUE["waiting"].clear()
+                continue
+            film = None
+            try:   # la fiche du film tout de suite (affiche, image HD, logo, catégories)
+                film = (film_auto(project_id) or {}).get("film")
+            except Exception as exc:
+                print(f"Fiche du film de {project_id} : {exc}")
+            with queue_lock:
+                QUEUE["done"].append({"name": item["name"], "id": project_id, "film": (film or {}).get("title")})
+    finally:
+        _warm(False)
+        with queue_lock:
+            QUEUE["running"] = False
+
+
+@router.post("/queue", status_code=202)
+def queue_add(data: dict = Body(...)):
+    """Ajoute des vidéos envoyées à la file : [{source, name, source_language, speakers}]."""
+    items = []
+    for item in data.get("items") or []:
+        source = Path(str(item.get("source", ""))).resolve()
+        if not source.is_file() or source.parent != UPLOADS.resolve():
+            raise HTTPException(422, f"Vidéo introuvable : {item.get('name') or source.name}")
+        items.append({"source": str(source), "name": str(item.get("name") or source.name)[:120],
+                      "source_language": item.get("source_language"), "speakers": item.get("speakers", -1)})
+    if not items:
+        raise HTTPException(422, "Aucune vidéo à préparer.")
+    with queue_lock:
+        if not QUEUE["running"]:   # nouvelle file : on repart de zéro
+            QUEUE.update(done=[], failed=[], total=0)
+        QUEUE["waiting"].extend(items)
+        QUEUE["total"] += len(items)
+        start = not QUEUE["running"]
+        QUEUE["running"] = True
+    if start:
+        threading.Thread(target=_queue_worker, daemon=True, name="file-studio").start()
+    return _queue_state()
+
+
+@router.get("/queue")
+def queue_get():
+    return _queue_state()
+
+
+@router.delete("/queue")
+def queue_clear():
+    """Retire les vidéos pas encore commencées (celle en cours continue)."""
+    with queue_lock:
+        dropped = QUEUE["waiting"][:]
+        QUEUE["waiting"].clear()
+        QUEUE["total"] -= len(dropped)
+    for item in dropped:
+        Path(item["source"]).unlink(missing_ok=True)
+    return _queue_state()
 
 
 # ------------------------------------------------------------------ projets

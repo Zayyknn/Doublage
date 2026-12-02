@@ -17,12 +17,20 @@ WHISPERX_NOT_INSTALLED = (
     "and install the extra packages yourself, or set whisper.backend to qwen."
 )
 
-def prepare_audio(media_file, media_type, demucs):
-    """The audio of the input for the recognition and the dubbing. Returns the audio with the voice."""
+def prepare_audio(media_file, media_type, demucs, vocals=None):
+    """The audio of the input for the recognition and the dubbing. Returns the audio with the voice.
+    vocals : voix déjà séparées (Studio Rythmo, Mel-RoFormer) : pas de seconde séparation par Demucs."""
     if media_type == "video":
         convert_video_to_audio(media_file)
     else:
         prepare_audio_for_asr(media_file)
+    if vocals:
+        import subprocess
+        from core.asr_backend.audio_preprocess import raw_audio_settings
+        rate, bitrate = raw_audio_settings()   # même format que la piste brute : mêmes indices d'échantillons
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vocals), "-vn", "-ac", "1", "-ar", str(rate),
+                        "-b:a", bitrate, _VOCAL_AUDIO_FILE], check=True)
+        return normalize_audio_volume(_VOCAL_AUDIO_FILE, _VOCAL_AUDIO_FILE, format="mp3")
 
     # Demucs vocal separation:
     if not demucs:
@@ -35,7 +43,7 @@ def prepare_audio(media_file, media_type, demucs):
     return normalize_audio_volume(_VOCAL_AUDIO_FILE, _VOCAL_AUDIO_FILE, format="mp3")
 
 @check_file_exists(_2_CLEANED_CHUNKS)
-def transcribe():
+def transcribe(vocals=None):
     runtime = load_key("whisper.runtime")
     if runtime not in ("local", "elevenlabs", "mai"):
         raise ValueError("Select local, elevenlabs or mai for whisper.runtime. The 302.ai WhisperX cloud service has been retired.")
@@ -56,9 +64,10 @@ def transcribe():
             from core.asr_backend import qwen_asr_local
             whisper["qwen_model"] = qwen_asr_local.model_size(whisper.get("qwen_model"))
             whisper["qwen_engine"] = qwen_asr_local.resolve_engine(whisper.get("qwen_engine"))
-    key = cache.cache_key(media_file, whisper, demucs) if whisper.get("cache", True) else None
+    separation = "roformer" if vocals else demucs
+    key = cache.cache_key(media_file, whisper, separation) if whisper.get("cache", True) else None
     cached = cache.read_result(key, "complete") if key else None
-    vocal_audio = prepare_audio(media_file, media_type, demucs)
+    vocal_audio = prepare_audio(media_file, media_type, demucs, vocals)
 
     # Downstream alignment/dubbing still needs the prepared audio on a cache hit.
     if cached:

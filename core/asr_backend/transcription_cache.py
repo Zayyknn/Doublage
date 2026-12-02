@@ -54,7 +54,8 @@ def cache_key(media_file, whisper, demucs):
     identity = {
         "schema": SCHEMA, "media_md5": digest.hexdigest(), "packages": packages,
         "runtime": whisper["runtime"], "model": model,
-        "language": whisper["language"], "demucs": bool(demucs),
+        # "roformer" (voix séparées par le Studio) ne doit pas reprendre un résultat obtenu avec Demucs
+        "language": whisper["language"], "demucs": demucs if isinstance(demucs, str) else bool(demucs),
         # Local backend + Qwen size/engine so WhisperX and Qwen results never collide.
         "backend": backend, "qwen_model": whisper.get("qwen_model"),
         "qwen_engine": whisper.get("qwen_engine"),

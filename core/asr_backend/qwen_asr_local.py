@@ -573,15 +573,39 @@ def _torch_device():
     return "cpu", torch.float32
 
 
+# Studio Rythmo : pendant une file de vidéos, les modèles restent chargés d'une vidéo à l'autre (keep_warm),
+# puis sont libérés d'un coup (release_warm) pour rendre la carte graphique.
+_WARM = None
+
+
+def keep_warm():
+    global _WARM
+    if _WARM is None:
+        _WARM = {}
+
+
+def release_warm():
+    global _WARM
+    held, _WARM = _WARM, None
+    if held:
+        engines = {key[0] for key in held}
+        held.clear()
+        for engine in engines:
+            _free(engine)
+
+
 @contextmanager
 def asr_session(engine, repo_id):
     """Load Qwen3-ASR once and yield run(clip, qwen_language or None, max_tokens=None) -> (language, text)."""
     source = _model_source(repo_id)
     model = None
+    warm_key = (engine, "asr", repo_id)
     try:
+        if _WARM is not None and warm_key in _WARM:
+            model = _WARM[warm_key]
         if engine == "mlx":
             from mlx_audio.stt.utils import load_model
-            model = load_model(source)
+            model = model or load_model(source)
 
             def run(clip, language, max_tokens=None):
                 check_cancel()
@@ -594,8 +618,8 @@ def asr_session(engine, repo_id):
             from qwen_asr import Qwen3ASRModel
             device, dtype = _torch_device()
             rprint(f"[cyan]🎮 Qwen3-ASR device:[/cyan] {device}, [cyan]dtype:[/cyan] {dtype}")
-            model = Qwen3ASRModel.from_pretrained(source, dtype=dtype, device_map=device,
-                                                  max_inference_batch_size=1, max_new_tokens=MAX_NEW_TOKENS)
+            model = model or Qwen3ASRModel.from_pretrained(source, dtype=dtype, device_map=device,
+                                                           max_inference_batch_size=1, max_new_tokens=MAX_NEW_TOKENS)
 
             def run(clip, language, max_tokens=None):
                 check_cancel()
@@ -603,11 +627,14 @@ def asr_session(engine, repo_id):
                 model.max_new_tokens = max_tokens or token_budget(len(clip) / SAMPLE_RATE)
                 out = model.transcribe(audio=(clip, SAMPLE_RATE), language=language)[0]
                 return language or out.language, out.text.strip()
+        if _WARM is not None:
+            _WARM[warm_key] = model
         yield run
     finally:
         # Release the model even when a window fails, so a retry does not start out of memory.
-        del model
-        _free(engine)
+        if _WARM is None or _WARM.get(warm_key) is not model:
+            del model
+            _free(engine)
 
 
 def _transcribe(engine, repo_id, clips, language):
@@ -620,24 +647,30 @@ def _align(engine, repo_id, jobs):
     """jobs: [(clip, text, qwen_language)] -> [[(token, start, end)]] relative to each clip."""
     source = _model_source(repo_id)
     aligner, results = None, []
+    warm_key = (engine, "aligner", repo_id)
     try:
+        if _WARM is not None and warm_key in _WARM:
+            aligner = _WARM[warm_key]
         if engine == "mlx":
             from mlx_audio.stt.utils import load_model
-            aligner = load_model(source)
+            aligner = aligner or load_model(source)
             align = lambda clip, text, lang: aligner.generate(clip, text=text, language=lang)
         else:
             from qwen_asr import Qwen3ForcedAligner
             device, dtype = _torch_device()
-            aligner = Qwen3ForcedAligner.from_pretrained(source, dtype=dtype, device_map=device)
+            aligner = aligner or Qwen3ForcedAligner.from_pretrained(source, dtype=dtype, device_map=device)
             align = lambda clip, text, lang: aligner.align(audio=(clip, SAMPLE_RATE), text=text, language=lang)[0]
+        if _WARM is not None:
+            _WARM[warm_key] = aligner
         for clip, text, lang in jobs:
             check_cancel()
             result = align(clip, text, lang)
             results.append([(item.text, item.start_time, item.end_time) for item in result])
     finally:
         align = None  # the lambda holds a reference to the aligner
-        del aligner
-        _free(engine)
+        if _WARM is None or _WARM.get(warm_key) is not aligner:
+            del aligner
+            _free(engine)
     return results
 
 

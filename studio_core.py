@@ -78,6 +78,26 @@ class _Bar:
         pass
 
 
+# Pendant une file de vidéos, le modèle de séparation reste chargé (keep_warm), puis il est libéré (release_warm).
+_WARM_SEP = {"on": False, "sep": None}
+
+
+def keep_warm():
+    _WARM_SEP["on"] = True
+
+
+def release_warm():
+    _WARM_SEP.update(on=False, sep=None)
+    import gc
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
+
+
 def separate_voices(media: Path, ambiance_wav: Path, vocals_wav: Path, progress=None):
     """Sépare voix et ambiance sur le son d'origine en pleine qualité (stéréo 44,1 kHz).
     progress(part 0-1, étape) : avancement réel, pour la barre de l'appli."""
@@ -94,6 +114,7 @@ def separate_voices(media: Path, ambiance_wav: Path, vocals_wav: Path, progress=
         report(0.02, "Extraction du son")
         source = work / "source.wav"
         ffmpeg("-i", str(media), "-map", "0:a:0", "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", str(source))
+        warm = _WARM_SEP["sep"] if _WARM_SEP["on"] else None
         cls = Separator
         if sys.platform == "darwin":
             # Sur le GPU des Mac (MPS), BS-RoFormer ne traitait aucun morceau en plusieurs minutes. Le processeur
@@ -104,19 +125,28 @@ def separate_voices(media: Path, ambiance_wav: Path, vocals_wav: Path, progress=
                     self.torch_device_cpu = self.torch_device = torch.device("cpu")
                     self.onnx_execution_provider = ["CPUExecutionProvider"]
             cls = CpuSeparator
-        sep = cls(output_dir=str(work), output_format="WAV", model_file_dir=str(ROOT / "_model_cache" / "separation"),
-                  log_level=30)
+        if warm is not None:   # modèle déjà chargé par la vidéo précédente de la file
+            sep = warm
+            sep.output_dir = str(work)
+            if getattr(sep, "model_instance", None) is not None:
+                sep.model_instance.output_dir = str(work)
+        else:
+            sep = cls(output_dir=str(work), output_format="WAV", model_file_dir=str(ROOT / "_model_cache" / "separation"),
+                      log_level=30)
         for m in [m for name, m in list(sys.modules.items()) if name.startswith("audio_separator") and hasattr(m, "tqdm")]:
             saved.setdefault(m, m.tqdm)
             m.tqdm = _Bar
         report(0.05, "Préparation du moteur")
         _Bar.hook = lambda p: report(0.05 + 0.15 * p, f"Téléchargement du moteur (une seule fois) {round(p * 100)} %")
-        try:
-            sep.load_model(model_filename=SEPARATION_MODEL)
-        except Exception:  # modèle à moitié téléchargé (appli fermée pendant le téléchargement) : on le reprend
-            for f in (ROOT / "_model_cache" / "separation").glob(SEPARATION_MODEL.rsplit(".", 1)[0] + "*"):
-                f.unlink(missing_ok=True)
-            sep.load_model(model_filename=SEPARATION_MODEL)
+        if warm is None:
+            try:
+                sep.load_model(model_filename=SEPARATION_MODEL)
+            except Exception:  # modèle à moitié téléchargé (appli fermée pendant le téléchargement) : on le reprend
+                for f in (ROOT / "_model_cache" / "separation").glob(SEPARATION_MODEL.rsplit(".", 1)[0] + "*"):
+                    f.unlink(missing_ok=True)
+                sep.load_model(model_filename=SEPARATION_MODEL)
+            if _WARM_SEP["on"]:
+                _WARM_SEP["sep"] = sep
         for m in [m for name, m in list(sys.modules.items()) if name.startswith("audio_separator") and hasattr(m, "tqdm")]:
             saved.setdefault(m, m.tqdm)  # modules chargés avec le modèle
             m.tqdm = _Bar

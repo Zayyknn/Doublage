@@ -98,51 +98,79 @@
     $("#st-drop-sub").textContent = `${D.fmtSize(size)} · touche pour changer`;
   });
 
+  // 1. on envoie toutes les vidéos ; 2. le serveur les prépare l'une après l'autre (il continue si la page se ferme)
   $("#st-go").addEventListener("click", async () => {
     if (!files.length) return D.toast("Choisis d'abord une vidéo");
-    const queue = files.slice(), many = queue.length > 1;
-    let ok = 0, found = 0, lastId = null;
-    const failed = [];
+    const queue = files.slice(), items = [];
     $("#st-go").disabled = true;
     $("#st-new").classList.add("hidden");
     $("#st-run").classList.remove("hidden");
     $("#st-run-error").classList.add("hidden");
     $("#st-run-close").classList.add("hidden");
+    $("#st-steps").innerHTML = "";
     for (let i = 0; i < queue.length; i++) {
       const f = queue[i];
-      $("#st-queue").textContent = many ? `Vidéo ${i + 1} sur ${queue.length} : ${f.name}` : "";
-      $("#st-steps").innerHTML = "";
+      $("#st-queue").textContent = queue.length > 1 ? `Envoi de la vidéo ${i + 1} sur ${queue.length} : ${f.name}` : "";
       try {
         const up = await D.upload(f, (p) => {
           $("#st-run-step").textContent = `Envoi… ${D.fmtSize(f.size * p)} / ${D.fmtSize(f.size)}`;
           $("#st-run-pct").textContent = Math.round(p * 100) + " %";
           $("#st-bar").style.width = p * 100 + "%";
         });
-        await D.post("/api/studio", { source: up.path, source_language: $("#st-lang").value, speakers: Number($("#st-count").value) });
-        await watch();
-        ok++;
-        const list = await loadProjects();
-        lastId = list[0] && list[0].id;
-        if (lastId) {   // la fiche du film tout de suite (affiche, image HD, logo), sans attendre l'ouverture de la scène
-          $("#st-run-step").textContent = "Recherche de la fiche du film…";
-          try { const r = await D.post(`/api/studio/${encodeURIComponent(lastId)}/film/auto`); if (r.film) found++; } catch {}
-        }
-      } catch (err) {
-        failed.push(f.name);
-        if (!many) { runError(err.message); $("#st-go").disabled = false; return; }
-      }
+        items.push({ source: up.path, name: f.name, source_language: $("#st-lang").value, speakers: Number($("#st-count").value) });
+      } catch (err) { D.toast(`Envoi impossible : ${f.name} (${err.message})`, 6000); }
     }
-    $("#st-go").disabled = false;
-    $("#st-queue").textContent = "";
     files = []; file = null; $("#st-file").value = "";
     $("#st-drop").classList.remove("filled");
     $("#st-drop-title").textContent = DROP_TXT[0]; $("#st-drop-sub").textContent = DROP_TXT[1];
-    $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden");
-    await loadProjects();
-    if (!many) { if (lastId) open(lastId); return; }
-    D.toast(`${ok} vidéo${ok > 1 ? "s" : ""} prête${ok > 1 ? "s" : ""}, ${found} fiche${found > 1 ? "s" : ""} de film trouvée${found > 1 ? "s" : ""}`
-      + (failed.length ? ` — échec : ${failed.join(", ")}` : ""), 9000);
+    $("#st-go").disabled = false;
+    if (!items.length) { runError("Aucune vidéo n'a pu être envoyée."); return; }
+    try { await D.post("/api/studio/queue", { items }); } catch (err) { runError(err.message); return; }
+    followQueue(queue.length === 1);
   });
+
+  // Suit la file du serveur : vidéo en cours, étape, résumé à la fin
+  let following = false;
+  async function followQueue(openWhenDone) {
+    if (following) return;
+    following = true;
+    $("#st-new").classList.add("hidden"); $("#st-run").classList.remove("hidden");
+    $("#st-run-error").classList.add("hidden"); $("#st-run-close").classList.add("hidden");
+    let q = null;
+    while (true) {
+      try {
+        const [qs, s] = await Promise.all([D.api("/api/studio/queue"), D.api("/api/status")]);
+        q = qs;
+        const many = q.total > 1;
+        $("#st-queue").textContent = q.current ? (many ? `Vidéo ${q.position} sur ${q.total} : ${q.current}` : q.current) : "";
+        if (s.total_steps === N_STEPS && q.current) {
+          const i = Math.max(0, s.step_index);
+          const pct = s.state === "completed" ? 100 : Math.round(((i + 0.4) / N_STEPS) * 100);
+          $("#st-run-step").textContent = (STEPS.find(([k]) => k === s.step) || [null, "Préparation…"])[1];
+          $("#st-run-pct").textContent = pct + " %";
+          $("#st-bar").style.width = pct + "%";
+          $("#st-steps").innerHTML = STEPS.map(([, label], k) =>
+            `<li class="${k < i || s.state === "completed" ? "done" : k === i ? "now" : ""}">${label}</li>`).join("");
+        } else if (q.running) {
+          $("#st-run-step").textContent = "Recherche de la fiche du film…";
+        }
+        if (!q.running) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    following = false;
+    $("#st-queue").textContent = "";
+    await loadProjects();
+    const ok = q.done.length, found = q.done.filter((d) => d.film).length;
+    if (q.failed.length && !ok) {
+      runError(q.failed.map((f) => `${f.name} : ${f.error}`).join("\n"));
+      return;
+    }
+    $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden");
+    if (openWhenDone && ok === 1 && !q.failed.length) { open(q.done[0].id); return; }
+    D.toast(`${ok} vidéo${ok > 1 ? "s" : ""} prête${ok > 1 ? "s" : ""}, ${found} fiche${found > 1 ? "s" : ""} de film trouvée${found > 1 ? "s" : ""}`
+      + (q.failed.length ? ` — échec : ${q.failed.map((f) => f.name).join(", ")}` : ""), 9000);
+  }
 
   function runError(message) {
     $("#st-run-error").textContent = message;
@@ -150,28 +178,6 @@
     $("#st-run-close").classList.remove("hidden");
   }
   $("#st-run-close").onclick = () => { $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden"); };
-
-  function watch() {   // suit la préparation en cours ; se termine quand elle est finie (ou échoue)
-    clearInterval(poller);
-    return new Promise((resolve, reject) => {
-      const tick = async () => {
-        let s;
-        try { s = await D.api("/api/status"); } catch { return; }
-        if (s.total_steps !== N_STEPS) return;
-        const i = Math.max(0, s.step_index);
-        const pct = s.state === "completed" ? 100 : Math.round(((i + 0.4) / N_STEPS) * 100);
-        $("#st-run-step").textContent = (STEPS.find(([k]) => k === s.step) || [null, "Préparation…"])[1];
-        $("#st-run-pct").textContent = pct + " %";
-        $("#st-bar").style.width = pct + "%";
-        $("#st-steps").innerHTML = STEPS.map(([, label], k) =>
-          `<li class="${k < i || s.state === "completed" ? "done" : k === i ? "now" : ""}">${label}</li>`).join("");
-        if (s.state === "completed") { clearInterval(poller); resolve(); }
-        else if (["error", "stopped"].includes(s.state)) { clearInterval(poller); reject(new Error(s.error || "Préparation arrêtée.")); }
-      };
-      tick();
-      poller = setInterval(tick, 2000);
-    });
-  }
 
   async function loadProjects() {
     const list = await D.api("/api/studio");
@@ -1785,17 +1791,10 @@
 
   // ------------------------------------------------------------ démarrage
   document.querySelector('[data-view="v-studio"]').addEventListener("click", () => { loadProjects(); setTimeout(resize, 50); });
-  (async () => {
+  (async () => {   // une file en cours (lancée ici ou depuis un autre écran) : on la suit, même après un rechargement
     try {
-      const s = await D.api("/api/status");
-      if (s.total_steps === N_STEPS && ["running", "paused", "stopping"].includes(s.state)) {
-        $("#st-new").classList.add("hidden"); $("#st-run").classList.remove("hidden");
-        watch().then(async () => {   // préparation reprise après un rechargement : on ouvre la vidéo une fois prête
-          $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden");
-          const list = await loadProjects();
-          if (list[0]) open(list[0].id);
-        }).catch((e) => runError(e.message));
-      }
+      const q = await D.api("/api/studio/queue");
+      if (q.running) followQueue(q.total === 1);
     } catch {}
   })();
 })();
