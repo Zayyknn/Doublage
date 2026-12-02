@@ -1,0 +1,17 @@
+/* Polices et couleurs de la charte (planches rendues avec Chrome) */
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 800; src: url(../web/fonts/bricolage-grotesque-latin-800.woff2); }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 700; src: url(../web/fonts/bricolage-grotesque-latin-700.woff2); }
+@font-face { font-family: "Figtree"; font-weight: 400; src: url(../web/fonts/figtree-latin-400.woff2); }
+@font-face { font-family: "Figtree"; font-weight: 600; src: url(../web/fonts/figtree-latin-600.woff2); }
+@font-face { font-family: "Figtree"; font-weight: 700; src: url(../web/fonts/figtree-latin-700.woff2); }
+@font-face { font-family: "Caveat"; font-weight: 700; src: url(../web/fonts/caveat-latin-700.woff2); }
+:root { --ink:#0e0c0b; --ink-2:#161412; --ink-3:#1f1c19; --ivory:#f6efe3; --sync:#ff3b2f; --muted:rgba(246,239,227,.6);
+  --bande: linear-gradient(90deg,#3fa9ff 0 16.6%,#ff7a35 0 33.3%,#3ddc84 0 50%,#ffd23f 0 66.6%,#c77dff 0 83.3%,#2ee6d6 0); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ink); color: var(--ivory); font-family: Figtree, sans-serif; -webkit-font-smoothing: antialiased; }
+.lockup { display: inline-flex; align-items: center; gap: .42em; }
+.lockup img { width: 1.15em; height: 1.15em; }
+.lockup .w { display: flex; flex-direction: column; line-height: .9; }
+.lockup .w small { font: 600 .2em/1 Figtree; letter-spacing: .42em; color: var(--muted); margin: 0 0 .32em .06em; text-transform: uppercase; }
+.lockup .w b { font: 800 .62em/0.92 "Bricolage Grotesque"; letter-spacing: -.035em; }
+.lockup .w i { display: block; height: .055em; width: 38%; margin-top: .14em; border-radius: 9px; background: var(--bande); }

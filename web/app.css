@@ -875,3 +875,21 @@ input, select, textarea { font-family: var(--font); }
 .set-head h1::after, #v-studio #st-home > h1::after, #v-lib > h1::after { content: ""; display: block; width: 46px; height: 4px; margin-top: 10px; border-radius: 3px; background: var(--bande); }
 #st-editor:not(.client) .card.foldable > h2 { justify-content: flex-start; }
 #st-editor:not(.client) .card.foldable > h2::after { margin-left: auto; }
+
+/* ---- logo complet : le signe + « STUDIO / Rythmo » + la bande ---- */
+.lockup { display: inline-flex; align-items: center; gap: .42em; }
+.lockup > img { width: 1.15em; height: 1.15em; }
+.lockup .w { display: flex; flex-direction: column; line-height: .9; text-align: left; }
+.lockup .w small { font: 600 .2em/1 var(--font); letter-spacing: .42em; color: var(--muted); margin: 0 0 .32em .06em; text-transform: uppercase; }
+.lockup .w b { font: 800 .62em/.92 var(--display); letter-spacing: -.035em; color: var(--ivory); }
+.lockup .w i { display: block; height: .055em; min-height: 3px; width: 38%; margin-top: .14em; border-radius: 9px; background: var(--bande); }
+.login-lockup { font-size: 64px; margin: 4px auto 10px; }
+.login .card > img { display: none; }
+.slogan { color: var(--muted); font-weight: 600; margin: 0 0 18px; }
+.login .card { text-align: center; }
+.login-lockup > img { margin: 0; width: 1.15em; height: 1.15em; }
+/* affiche manquante : une carte à l'identité (encre, titre, la bande) */
+.pp .ph { background: radial-gradient(120% 80% at 0% 0%, rgba(255,59,47,.18), transparent 60%), linear-gradient(180deg, #24201d, #121010) !important;
+  font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: -.02em; color: var(--ivory); position: relative; }
+.pp .ph::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 16px; height: 4px; border-radius: 3px; background: var(--bande); }
+.pp:has(.ph) { position: relative; } .pp .ph { position: absolute !important; inset: 0; display: grid !important; place-items: center; padding: 18px 16px 30px; text-align: center; width: auto !important; height: auto !important; }

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Studio Rythmo — le signe : trois répliques sur la bande rythmo, traversées par la barre de synchro.
+       Ce qui est passé à gauche de la barre est estompé, comme sur la vraie bande. -->
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2521"/><stop offset="1" stop-color="#0e0c0b"/></linearGradient>
+    <radialGradient id="halo" cx=".34" cy=".1" r=".8"><stop offset="0" stop-color="#ff3b2f" stop-opacity=".22"/><stop offset="1" stop-color="#ff3b2f" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-200%" y="-10%" width="500%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+    <clipPath id="sq"><rect width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#ink)"/>
+  <g clip-path="url(#sq)">
+    <rect width="1024" height="1024" fill="url(#halo)"/>
+    <!-- les trois lignes de la bande -->
+    <rect y="292" width="1024" height="136" fill="#f6efe3" fill-opacity=".045"/>
+    <rect y="444" width="1024" height="136" fill="#f6efe3" fill-opacity=".03"/>
+    <rect y="596" width="1024" height="136" fill="#f6efe3" fill-opacity=".045"/>
+    <!-- répliques : bleu, orange, vert (les couleurs des personnages) -->
+    <rect x="120" y="332" width="190" height="56" rx="28" fill="#3fa9ff" fill-opacity=".38"/>
+    <rect x="392" y="332" width="300" height="56" rx="28" fill="#3fa9ff"/>
+    <rect x="720" y="332" width="200" height="56" rx="28" fill="#3fa9ff"/>
+    <rect x="40" y="484" width="200" height="56" rx="28" fill="#ff7a35" fill-opacity=".38"/>
+    <rect x="520" y="484" width="250" height="56" rx="28" fill="#ff7a35"/>
+    <rect x="160" y="636" width="160" height="56" rx="28" fill="#3ddc84" fill-opacity=".38"/>
+    <rect x="392" y="636" width="150" height="56" rx="28" fill="#3ddc84"/>
+    <rect x="574" y="636" width="330" height="56" rx="28" fill="#3ddc84"/>
+  </g>
+  <!-- la barre de synchro -->
+  <rect x="348" y="214" width="26" height="596" rx="13" fill="#ff3b2f" filter="url(#glow)" opacity=".9"/>
+  <rect x="350" y="236" width="22" height="574" rx="11" fill="#ff4a3d"/>
+  <path d="M318 196h86l-43 52z" fill="#ff4a3d" stroke="#ff4a3d" stroke-width="10" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,59 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css"><style>
+body { width: 1600px; height: 780px; padding: 64px 72px; position: relative; overflow: hidden;
+  background: radial-gradient(900px 600px at 0% -10%, rgba(255,59,47,.16), transparent 60%), var(--ink); }
+h2 { font: 700 13px Figtree; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; display: flex; gap: 10px; align-items: center; }
+h2::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--sync); box-shadow: 0 0 10px var(--sync); }
+.top { display: flex; justify-content: space-between; align-items: flex-start; }
+.hero { font-size: 150px; }
+.tag { font: 700 44px Caveat; color: var(--ivory); opacity: .85; margin-top: 26px; transform: rotate(-2deg); }
+.tag em { color: var(--sync); font-style: normal; }
+.grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 40px; margin-top: 60px; }
+.sw { display: flex; gap: 12px; flex-wrap: wrap; }
+.sw div { width: 92px; } .sw span { display: block; height: 92px; border-radius: 14px; border: 1px solid rgba(246,239,227,.1); }
+.sw b { display: block; font: 600 13px Figtree; margin-top: 8px; } .sw small { color: var(--muted); font: 12px ui-monospace, monospace; }
+.persos { display: flex; gap: 8px; margin-top: 16px; } .persos span { flex: 1; height: 12px; border-radius: 6px; }
+.typo b { display: block; font: 800 64px/1 "Bricolage Grotesque"; letter-spacing: -.03em; }
+.typo p { margin: 8px 0 18px; color: var(--muted); font-size: 15px; }
+.typo .f { font: 600 30px Figtree; } .typo .h { font: 700 38px Caveat; }
+.marks { display: flex; gap: 28px; align-items: end; }
+.marks img { display: block; }
+.band { margin-top: 26px; height: 120px; border-radius: 16px; background: #24201d; position: relative; overflow: hidden; }
+.band .l { position: absolute; left: 0; right: 0; height: 40px; } .band .l:nth-child(2) { top: 40px; background: #2a2622; }
+.band .l:nth-child(1) { top: 0; } .band .l:nth-child(3) { top: 80px; }
+.band .t { position: absolute; font: 700 22px "Arial Narrow", Arial, sans-serif; white-space: nowrap; }
+.band .bar { position: absolute; top: 0; bottom: 0; left: 30%; width: 3px; background: var(--sync); box-shadow: 0 0 12px var(--sync); }
+.btns { display: flex; gap: 12px; margin-top: 26px; }
+.btns span { padding: 12px 20px; border-radius: 12px; font: 600 16px Figtree; }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--bande); }
+</style></head><body>
+<div class="top">
+  <div><div class="lockup hero"><img src="mark.svg" alt=""><div class="w"><small>Studio</small><b>Rythmo</b><i></i></div></div>
+    <div class="tag">À toi de jouer, <em>la bande défile.</em></div></div>
+  <div class="marks"><img src="mark.svg" width="150"><img src="mark.svg" width="72"><img src="mark-small.svg" width="40"><img src="mark-small.svg" width="20"></div>
+</div>
+<div class="grid">
+  <div><h2>Couleurs</h2>
+    <div class="sw">
+      <div><span style="background:#0e0c0b"></span><b>Encre</b><small>#0E0C0B</small></div>
+      <div><span style="background:#1f1c19"></span><b>Fumée</b><small>#1F1C19</small></div>
+      <div><span style="background:#f6efe3"></span><b>Ivoire</b><small>#F6EFE3</small></div>
+      <div><span style="background:#ff3b2f;box-shadow:0 0 30px rgba(255,59,47,.5)"></span><b>Synchro</b><small>#FF3B2F</small></div>
+    </div>
+    <h2 style="margin-top:30px">La bande · une couleur par personnage</h2>
+    <div class="persos"><span style="background:#3fa9ff"></span><span style="background:#ff7a35"></span><span style="background:#3ddc84"></span><span style="background:#ffd23f"></span><span style="background:#c77dff"></span><span style="background:#2ee6d6"></span><span style="background:#ff5fa2"></span><span style="background:#a3e635"></span></div>
+  </div>
+  <div class="typo"><h2>Typographie</h2>
+    <b>Bricolage</b><p>Bricolage Grotesque · titres, logo</p>
+    <div class="f">Figtree — le texte, les boutons</div><p>Figtree 400 · 600 · 700</p>
+    <div class="h">Caveat, la main de la bande</div><p>Caveat 700 · touches d'écriture</p>
+  </div>
+  <div><h2>Signature</h2>
+    <div class="band"><div class="l"></div><div class="l"></div><div class="l"></div>
+      <span class="t" style="top:7px;left:3%;color:#3fa9ff;opacity:.45">Permettez.</span><span class="t" style="top:7px;left:34%;color:#3fa9ff">Mais je vous en prie___</span>
+      <span class="t" style="top:47px;left:55%;color:#ff7a35">Un honneur.</span>
+      <span class="t" style="top:87px;left:34%;color:#3ddc84">Ah, et pour moi___</span><div class="bar"></div></div>
+    <div class="btns"><span style="background:#f6efe3;color:#0e0c0b">▶ Jouer la scène</span><span style="background:#ff3b2f;color:#fff">● Enregistrer</span><span style="background:#1f1c19;border:1px solid rgba(246,239,227,.1)">Écouter</span></div>
+  </div>
+</div>
+<div class="foot"></div>
+</body></html>

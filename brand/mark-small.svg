@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Studio Rythmo — le signe en petit (16 à 48 px) : trois répliques épaisses et la barre -->
+  <defs><linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2521"/><stop offset="1" stop-color="#0e0c0b"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#ink)"/>
+  <rect x="5" y="15" width="10" height="7" rx="3.5" fill="#3fa9ff" fill-opacity=".45"/>
+  <rect x="26" y="15" width="33" height="7" rx="3.5" fill="#3fa9ff"/>
+  <rect x="34" y="28.5" width="25" height="7" rx="3.5" fill="#ff7a35"/>
+  <rect x="2" y="28.5" width="12" height="7" rx="3.5" fill="#ff7a35" fill-opacity=".45"/>
+  <rect x="26" y="42" width="22" height="7" rx="3.5" fill="#3ddc84"/>
+  <rect x="7" y="42" width="8" height="7" rx="3.5" fill="#3ddc84" fill-opacity=".45"/>
+  <rect x="18.5" y="9" width="4" height="46" rx="2" fill="#ff4a3d"/>
+</svg>
