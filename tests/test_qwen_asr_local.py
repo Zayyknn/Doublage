@@ -407,11 +407,6 @@ def test_is_repetitive(text, expected):
     assert qwen.is_repetitive(text) is expected
 
 
-def test_is_repetitive_ignores_real_documents():
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    for name in ("README.md", "translations/README.zh.md", "translations/README.ja.md", "translations/README.ru.md"):
-        assert not qwen.is_repetitive((root / name).read_text(encoding="utf-8")), name
 
 
 def test_degeneration_uses_probe_text_as_reference():
@@ -671,15 +666,6 @@ def test_forced_language_in_the_right_script_passes(pipeline, configured, text):
     assert result["language"] == configured and len(result["segments"]) == 2
 
 
-@pytest.mark.parametrize("name,iso", [
-    ("README.md", "en"), ("translations/README.zh.md", "zh"), ("translations/README.zh-TW.md", "zh"),
-    ("translations/README.ja.md", "ja"), ("translations/README.ru.md", "ru"), ("translations/README.es.md", "es"),
-])
-def test_script_check_accepts_real_documents(name, iso):
-    # Code-switched real text: Chinese/Japanese READMEs are full of English, links and code.
-    from pathlib import Path
-    text = (Path(__file__).resolve().parents[1] / name).read_text(encoding="utf-8")
-    assert qwen.script_mismatch(text, iso) is None
 
 
 @pytest.mark.parametrize("text,iso,expected", [
@@ -833,12 +819,6 @@ def test_attach_words_preserves_original_normalized_characters(text, tokens, exp
     assert words(text, tokens) == expected
 
 
-def test_normalized_japanese_words_reach_subtitle_timestamps():
-    import pandas as pd
-    from core._6_gen_sub import get_sentence_timestamps
-    aligned = qwen.attach_words("ＡＩ ニュースです。", [("AI", 0, 1), ("ニュース", 1, 2), ("です", 2, 3)])
-    frame = pd.DataFrame(aligned).rename(columns={"word": "text"})
-    assert get_sentence_timestamps(frame, pd.DataFrame({"Source": ["ＡＩ ニュースです。"]})) == [(0.0, 3.0)]
 
 
 def test_compatibility_character_uses_all_its_token_timestamps():

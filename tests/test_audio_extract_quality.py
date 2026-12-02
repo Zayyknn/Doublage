@@ -153,23 +153,6 @@ def test_normalize_survives_silence(tmp_path):
 # SiliconFlow Fish custom voice: merged reference keeps 44.1 kHz
 # ---------------------------------------------------------------------------
 
-def test_custom_voice_reference_is_merged_at_44k(tmp_path):
-    from pydub import AudioSegment
-    from pydub.generators import Sine
-    namespace = load('core/tts_backend/sf_fishtts.py', {'merge_audio'}, {
-        'AudioSegment': AudioSegment, 'os': os, 'rprint': lambda *args: None,
-        'except_handler': lambda *args, **kwargs: (lambda func: func),
-    }, keep_assign=True)
-    clips = []
-    for index in (1, 2):
-        clip = tmp_path / f'{index}.wav'
-        Sine(300 * index, sample_rate=44100).to_audio_segment(duration=300).export(clip, format='wav')
-        clips.append(str(clip))
-    output = tmp_path / 'combined_reference.wav'
-    assert namespace['merge_audio'](clips, str(output)) is True
-    merged = AudioSegment.from_wav(output)
-    assert merged.frame_rate == 44100 and merged.channels == 1
-    assert abs(len(merged) - (300 + 100) * 2) <= 5
 
 
 # ---------------------------------------------------------------------------

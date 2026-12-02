@@ -41,16 +41,73 @@ PUBLIC = {"/login", "/manifest.webmanifest", "/icon.svg", "/icon-small.svg", "/a
 
 # ------------------------------------------------------------------ mot de passe
 
+WORDS = [   # 256 mots : 4 mots tirés au hasard = environ 4 milliards de mots de passe possibles
+    "abeille", "abricot", "acier", "agate", "aigle", "album", "algue", "amande", "ambre", "ananas", "ancre", "anis",
+    "arbre", "arche", "argile", "atlas", "aube", "aurore", "avion", "azur", "badge", "baie", "balcon", "baleine",
+    "bambou", "banane", "barque", "basalte", "bateau", "baume", "berger", "biche", "bijou", "bison", "blason", "bocal",
+    "bois", "bonbon", "bouleau", "boussole", "brise", "brume", "bulle", "cabane", "cactus", "cadre", "cafe", "caillou",
+    "calme", "camion", "canard", "canyon", "cape", "carafe", "castor", "cedre", "cerise", "chalet", "chamois", "chant",
+    "chardon", "chat", "chene", "cheval", "cidre", "cigale", "citron", "clairon", "clef", "cloche", "cobalt", "colibri",
+    "comete", "conque", "corail", "corde", "coton", "courge", "crabe", "craie", "crayon", "cristal", "cuivre", "cygne",
+    "dahlia", "dauphin", "delta", "desert", "diamant", "domino", "dragon", "dune", "eclair", "ecorce", "ecume", "edelweiss",
+    "encre", "epice", "erable", "escale", "etoile", "falaise", "faucon", "fenouil", "fjord", "flamant", "flocon", "foret",
+    "fougere", "fraise", "frene", "galet", "gazelle", "geyser", "girafe", "givre", "glacier", "glycine", "gorille", "goyave",
+    "granit", "grenade", "griffon", "grotte", "guepard", "guitare", "hamac", "hamster", "harpe", "hermine", "heron", "hibou",
+    "horizon", "houblon", "iceberg", "igloo", "indigo", "iris", "ivoire", "jade", "jaguar", "jardin", "jasmin", "jonque",
+    "kayak", "kiwi", "koala", "lagune", "lama", "lampion", "lanterne", "laurier", "lavande", "lemurien", "lichen", "lierre",
+    "lilas", "limace", "lion", "loutre", "lune", "lynx", "magnolia", "mangue", "marbre", "marmotte", "melon", "menthe",
+    "meteore", "miel", "mimosa", "minerai", "moineau", "morse", "mousse", "muguet", "myrtille", "narval", "nectar", "neige",
+    "nenuphar", "noisette", "nuage", "oasis", "ocean", "ocre", "olive", "ombre", "onyx", "orage", "orchidee", "origan",
+    "orme", "ours", "paille", "palmier", "panda", "papaye", "papillon", "paprika", "pastel", "pavot", "pelican", "perle",
+    "phare", "piano", "pigeon", "piment", "pingouin", "pinson", "pivoine", "planete", "plume", "poivre", "pollen", "pomme",
+    "prairie", "prisme", "puma", "quartz", "quokka", "racine", "radis", "raisin", "rameau", "rapace", "recif", "renard",
+    "requin", "riviere", "rocher", "rose", "rubis", "ruche", "safran", "saphir", "sardine", "saule", "sequoia", "serpent",
+    "sirop", "sorbet", "source", "sureau", "tamarin", "tapir", "thym", "tigre", "tilleul", "tortue", "toucan", "tournesol",
+    "trefle", "tulipe", "turquoise", "vague",
+]
+
+
+def new_password() -> str:
+    return "-".join(secrets.choice(WORDS) for _ in range(4))
+
+
 def password() -> str:
     env = os.environ.get("DOUBLAGE_MOT_DE_PASSE", "").strip()
     if env:
         return env
-    if not PASSWORD_FILE.exists():
-        words = ["lune", "orage", "cafe", "vague", "piano", "renard", "sable", "neon", "brume", "cobalt",
-                 "ambre", "falaise", "comete", "tilleul", "corail", "givre"]
-        PASSWORD_FILE.write_text(f"{secrets.choice(words)}-{secrets.choice(words)}-{secrets.randbelow(900) + 100}",
-                                 encoding="utf-8")
+    current = PASSWORD_FILE.read_text(encoding="utf-8").strip() if PASSWORD_FILE.exists() else ""
+    # ancien format (2 mots + un nombre, environ 230 000 possibilités) : remplacé par 4 mots
+    if not current or re.fullmatch(r"[a-z]+-[a-z]+-\d{3}", current):
+        PASSWORD_FILE.write_text(new_password(), encoding="utf-8")
     return PASSWORD_FILE.read_text(encoding="utf-8").strip()
+
+
+# Essais ratés par adresse : au 5e, l'adresse est bloquée 10 minutes (tous les essais, même lancés en parallèle)
+FAILS: dict[str, list[float]] = {}
+FAIL_LIMIT, FAIL_WINDOW, FAIL_BLOCK = 5, 15 * 60, 10 * 60
+fails_lock = threading.Lock()
+
+
+def client_address(request: Request) -> str:
+    """Adresse réelle du visiteur (derrière le tunnel Cloudflare, celle qu'il transmet)."""
+    return (request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "?"))
+
+
+def blocked_for(address: str) -> int:
+    """Secondes de blocage restantes pour cette adresse (0 = autorisée)."""
+    now = time.time()
+    with fails_lock:
+        recent = [t for t in FAILS.get(address, []) if now - t < FAIL_WINDOW]
+        FAILS[address] = recent
+        if len(recent) >= FAIL_LIMIT:
+            return max(0, int(recent[-1] + FAIL_BLOCK - now))
+    return 0
+
+
+def note_fail(address: str):
+    with fails_lock:
+        FAILS.setdefault(address, []).append(time.time())
 
 
 def session_token() -> str:
@@ -85,12 +142,21 @@ def login_page():
 
 
 @app.post("/login")
-def login(data: dict = Body(...)):
+def login(request: Request, data: dict = Body(...)):
+    address = client_address(request)
+    wait = blocked_for(address)
+    if wait:
+        raise HTTPException(429, f"Trop d'essais ratés : réessaie dans {wait // 60 + 1} min.")
     time.sleep(0.4)  # freine les essais à la chaîne
-    if not hmac.compare_digest(str(data.get("password", "")).strip(), password()):
-        raise HTTPException(401, "Mot de passe incorrect")
+    if not hmac.compare_digest(str(data.get("password", "")).strip().lower(), password()):
+        note_fail(address)
+        left = FAIL_LIMIT - len(FAILS.get(address, []))
+        raise HTTPException(401, "Mot de passe incorrect" + (f" ({left} essai{'s' if left > 1 else ''} restant{'s' if left > 1 else ''})" if 0 < left < 3 else ""))
+    with fails_lock:
+        FAILS.pop(address, None)
     response = JSONResponse({"ok": True})
-    response.set_cookie(COOKIE, session_token(), max_age=60 * 60 * 24 * 90, httponly=True, samesite="lax")
+    secure = request.headers.get("x-forwarded-proto") == "https" or "cf-ray" in request.headers   # via le tunnel HTTPS
+    response.set_cookie(COOKIE, session_token(), max_age=60 * 60 * 24 * 90, httponly=True, samesite="lax", secure=secure)
     return response
 
 
