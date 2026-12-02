@@ -86,32 +86,62 @@
   $("#st-lang").insertAdjacentHTML("afterbegin", `<option value="auto">Détection auto</option>`);
   $("#st-lang").value = "fr";
 
+  // Plusieurs vidéos d'un coup : elles sont préparées l'une après l'autre, chacune reçoit sa fiche de film
+  let files = [];
+  const DROP_TXT = ["Choisir une ou plusieurs vidéos", "Un extrait, un épisode ou un film entier — plusieurs d'un coup si tu veux"];
   $("#st-file").addEventListener("change", (e) => {
-    file = e.target.files[0];
+    files = [...e.target.files]; file = files[0] || null;
     if (!file) return;
+    const size = files.reduce((t, f) => t + f.size, 0);
     $("#st-drop").classList.add("filled");
-    $("#st-drop-title").textContent = file.name;
-    $("#st-drop-sub").textContent = `${D.fmtSize(file.size)} · touche pour changer`;
+    $("#st-drop-title").textContent = files.length > 1 ? `${files.length} vidéos` : file.name;
+    $("#st-drop-sub").textContent = `${D.fmtSize(size)} · touche pour changer`;
   });
 
   $("#st-go").addEventListener("click", async () => {
-    if (!file) return D.toast("Choisis d'abord une vidéo");
+    if (!files.length) return D.toast("Choisis d'abord une vidéo");
+    const queue = files.slice(), many = queue.length > 1;
+    let ok = 0, found = 0, lastId = null;
+    const failed = [];
     $("#st-go").disabled = true;
     $("#st-new").classList.add("hidden");
     $("#st-run").classList.remove("hidden");
     $("#st-run-error").classList.add("hidden");
     $("#st-run-close").classList.add("hidden");
-    $("#st-steps").innerHTML = "";
-    try {
-      const up = await D.upload(file, (p) => {
-        $("#st-run-step").textContent = `Envoi… ${D.fmtSize(file.size * p)} / ${D.fmtSize(file.size)}`;
-        $("#st-run-pct").textContent = Math.round(p * 100) + " %";
-        $("#st-bar").style.width = p * 100 + "%";
-      });
-      await D.post("/api/studio", { source: up.path, source_language: $("#st-lang").value, speakers: Number($("#st-count").value) });
-      watch();
-    } catch (err) { runError(err.message); }
+    for (let i = 0; i < queue.length; i++) {
+      const f = queue[i];
+      $("#st-queue").textContent = many ? `Vidéo ${i + 1} sur ${queue.length} : ${f.name}` : "";
+      $("#st-steps").innerHTML = "";
+      try {
+        const up = await D.upload(f, (p) => {
+          $("#st-run-step").textContent = `Envoi… ${D.fmtSize(f.size * p)} / ${D.fmtSize(f.size)}`;
+          $("#st-run-pct").textContent = Math.round(p * 100) + " %";
+          $("#st-bar").style.width = p * 100 + "%";
+        });
+        await D.post("/api/studio", { source: up.path, source_language: $("#st-lang").value, speakers: Number($("#st-count").value) });
+        await watch();
+        ok++;
+        const list = await loadProjects();
+        lastId = list[0] && list[0].id;
+        if (lastId) {   // la fiche du film tout de suite (affiche, image HD, logo), sans attendre l'ouverture de la scène
+          $("#st-run-step").textContent = "Recherche de la fiche du film…";
+          try { const r = await D.post(`/api/studio/${encodeURIComponent(lastId)}/film/auto`); if (r.film) found++; } catch {}
+        }
+      } catch (err) {
+        failed.push(f.name);
+        if (!many) { runError(err.message); $("#st-go").disabled = false; return; }
+      }
+    }
     $("#st-go").disabled = false;
+    $("#st-queue").textContent = "";
+    files = []; file = null; $("#st-file").value = "";
+    $("#st-drop").classList.remove("filled");
+    $("#st-drop-title").textContent = DROP_TXT[0]; $("#st-drop-sub").textContent = DROP_TXT[1];
+    $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden");
+    await loadProjects();
+    if (!many) { if (lastId) open(lastId); return; }
+    D.toast(`${ok} vidéo${ok > 1 ? "s" : ""} prête${ok > 1 ? "s" : ""}, ${found} fiche${found > 1 ? "s" : ""} de film trouvée${found > 1 ? "s" : ""}`
+      + (failed.length ? ` — échec : ${failed.join(", ")}` : ""), 9000);
   });
 
   function runError(message) {
@@ -121,35 +151,26 @@
   }
   $("#st-run-close").onclick = () => { $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden"); };
 
-  function watch() {
+  function watch() {   // suit la préparation en cours ; se termine quand elle est finie (ou échoue)
     clearInterval(poller);
-    const tick = async () => {
-      let s;
-      try { s = await D.api("/api/status"); } catch { return; }
-      if (s.total_steps !== N_STEPS) return;
-      const i = Math.max(0, s.step_index);
-      const pct = s.state === "completed" ? 100 : Math.round(((i + 0.4) / N_STEPS) * 100);
-      $("#st-run-step").textContent = (STEPS.find(([k]) => k === s.step) || [null, "Préparation…"])[1];
-      $("#st-run-pct").textContent = pct + " %";
-      $("#st-bar").style.width = pct + "%";
-      $("#st-steps").innerHTML = STEPS.map(([, label], k) =>
-        `<li class="${k < i || s.state === "completed" ? "done" : k === i ? "now" : ""}">${label}</li>`).join("");
-      if (s.state === "completed") {
-        clearInterval(poller);
-        $("#st-run").classList.add("hidden");
-        $("#st-new").classList.remove("hidden");
-        file = null; $("#st-drop").classList.remove("filled");
-        $("#st-drop-title").textContent = "Choisir une vidéo";
-        $("#st-drop-sub").textContent = "Un extrait, un épisode ou un film entier";
-        const list = await loadProjects();
-        if (list[0]) open(list[0].id);
-      } else if (["error", "stopped"].includes(s.state)) {
-        clearInterval(poller);
-        runError(s.error || "Préparation arrêtée.");
-      }
-    };
-    tick();
-    poller = setInterval(tick, 2000);
+    return new Promise((resolve, reject) => {
+      const tick = async () => {
+        let s;
+        try { s = await D.api("/api/status"); } catch { return; }
+        if (s.total_steps !== N_STEPS) return;
+        const i = Math.max(0, s.step_index);
+        const pct = s.state === "completed" ? 100 : Math.round(((i + 0.4) / N_STEPS) * 100);
+        $("#st-run-step").textContent = (STEPS.find(([k]) => k === s.step) || [null, "Préparation…"])[1];
+        $("#st-run-pct").textContent = pct + " %";
+        $("#st-bar").style.width = pct + "%";
+        $("#st-steps").innerHTML = STEPS.map(([, label], k) =>
+          `<li class="${k < i || s.state === "completed" ? "done" : k === i ? "now" : ""}">${label}</li>`).join("");
+        if (s.state === "completed") { clearInterval(poller); resolve(); }
+        else if (["error", "stopped"].includes(s.state)) { clearInterval(poller); reject(new Error(s.error || "Préparation arrêtée.")); }
+      };
+      tick();
+      poller = setInterval(tick, 2000);
+    });
   }
 
   async function loadProjects() {
@@ -1595,11 +1616,14 @@
     $("#db-drop-sub").textContent = DROP_SUB;
     $("#db-file").value = "";
   }
-  $("#db-file").addEventListener("change", (e) => importScene(e.target.files[0]));
+  async function importMany(list) {   // plusieurs vidéos glissées ou choisies : importées l'une après l'autre
+    for (const f of [...list]) await importScene(f);
+  }
+  $("#db-file").addEventListener("change", (e) => importMany(e.target.files));
   const dbDrop = $("#v-lib");   // la vidéo peut être glissée n'importe où sur la Bibliothèque
   ["dragenter", "dragover"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => dbDrop.addEventListener(t, (e) => { e.preventDefault(); dbDrop.classList.remove("over"); }));
-  dbDrop.addEventListener("drop", (e) => importScene(e.dataTransfer.files[0]));
+  dbDrop.addEventListener("drop", (e) => importMany(e.dataTransfer.files));
   // Changer d'onglet pendant qu'une scène est ouverte dans l'autre : on la referme proprement
   document.querySelector('[data-view="v-dub"]').addEventListener("click", () => {
     if (proj && !client && !editor.classList.contains("hidden")) { stopAll(); camStop(); }
@@ -1658,7 +1682,12 @@
     try {
       const s = await D.api("/api/status");
       if (s.total_steps === N_STEPS && ["running", "paused", "stopping"].includes(s.state)) {
-        $("#st-new").classList.add("hidden"); $("#st-run").classList.remove("hidden"); watch();
+        $("#st-new").classList.add("hidden"); $("#st-run").classList.remove("hidden");
+        watch().then(async () => {   // préparation reprise après un rechargement : on ouvre la vidéo une fois prête
+          $("#st-run").classList.add("hidden"); $("#st-new").classList.remove("hidden");
+          const list = await loadProjects();
+          if (list[0]) open(list[0].id);
+        }).catch((e) => runError(e.message));
       }
     } catch {}
   })();

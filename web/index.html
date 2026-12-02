@@ -167,10 +167,10 @@
       <div class="glass card" id="st-new">
         <h2>Nouvelle vidéo</h2>
         <label class="drop" id="st-drop">
-          <input type="file" id="st-file" accept="video/*,.mkv" hidden>
+          <input type="file" id="st-file" accept="video/*,.mkv" multiple hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
-          <strong id="st-drop-title">Choisir une vidéo</strong>
-          <small id="st-drop-sub">Un extrait, un épisode ou un film entier</small>
+          <strong id="st-drop-title">Choisir une ou plusieurs vidéos</strong>
+          <small id="st-drop-sub">Un extrait, un épisode ou un film entier — plusieurs d'un coup si tu veux</small>
         </label>
         <div class="row" style="margin-top:12px">
           <label class="field"><span>Langue parlée</span><select id="st-lang"></select></label>
@@ -183,6 +183,7 @@
 
       <div class="glass card hidden" id="st-run">
         <h2>Préparation</h2>
+        <p class="lede" id="st-queue" style="margin:-4px 0 8px"></p>
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
           <strong id="st-run-step">Envoi…</strong><span class="pill" id="st-run-pct">0 %</span>
         </div>
@@ -353,7 +354,7 @@
     <p class="lede">Toutes vos vidéos, rangées par film. Un clic sur une affiche : ses scènes, prêtes à jouer.</p>
     <div class="lib-actions">
       <label class="btn primary lib-import" id="db-drop" title="Une scène exportée de Préparer, ou une vidéo déjà sans voix. Tu peux aussi la glisser sur la page.">
-        <input type="file" id="db-file" accept="video/mp4,video/*,.mp4,.mov,.mkv" hidden>
+        <input type="file" id="db-file" accept="video/mp4,video/*,.mp4,.mov,.mkv" multiple hidden>
         <span id="db-drop-title">⬆ Importer une vidéo</span><small id="db-drop-sub" class="hidden"></small>
       </label>
       <button class="btn" id="lib-prepare">🎙 Préparer une nouvelle vidéo</button>
