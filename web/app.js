@@ -526,7 +526,7 @@ function renderSystem() {
   const pill = $("#sys");
   pill.innerHTML = `<span class="dot ${system.gpu ? "ok" : "warn"}"></span>${system.gpu ? "Carte graphique OK" : "Sans carte graphique"}`;
   const installed = Object.entries(system.engines || {}).filter(([, v]) => v).map(([k]) => (ENGINES[k] || { name: k === "demucs" ? "Séparation voix/musique" : k }).name);
-  $("#sys-detail").innerHTML = `${system.gpu ? "Carte graphique : " + escapeHtml(system.gpu) : "Aucune carte graphique détectée : ça marche, mais plus lentement."}<br>Installé : ${installed.join(", ") || "—"}`;
+  $("#sys-detail").innerHTML = `${system.gpu ? "Carte graphique : " + escapeHtml(system.gpu) : "Aucune carte graphique détectée : ça marche, mais plus lentement."}`;
 }
 
 window.doublage = { api, post, toast, upload, fmtSize, LANGS, get settings() { return settings; }, set settings(v) { settings = v; },
@@ -581,7 +581,7 @@ $("#upd-check").addEventListener("click", async () => {
 // ---------------------------------------------------------------- fond d'écran (Réglages)
 
 const BG_KEY = "doublage.fond";
-function bgMode() { try { return localStorage.getItem(BG_KEY) || "aurora"; } catch { return "aurora"; } }
+function bgMode() { try { return localStorage.getItem(BG_KEY) || "salle"; } catch { return "salle"; } }   // « salle » : la salle obscure de la DA
 async function applyBackground() {
   const mode = bgMode();
   $("#bg-mode").value = mode;
@@ -593,6 +593,7 @@ async function applyBackground() {
   $("#bg-preview").style.backgroundImage = mode === "studio" ? src : mine;
   $("#bg-remove").disabled = !has;
   document.body.classList.toggle("photo-bg", mode === "studio" || (mode === "photo" && has));
+  document.body.classList.toggle("salle-bg", mode === "salle" || (mode === "photo" && !has));
 }
 // La photo est convertie en JPEG (2560 px au plus) avant l'envoi : les photos d'iPhone (HEIC) passent aussi.
 function toJpeg(file) {

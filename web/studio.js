@@ -353,8 +353,8 @@
 
     // une ligne sombre par personnage, avec sa couleur sur le bord gauche
     for (let r = 0; r < ROWS(); r++) {
-      ctx.fillStyle = r % 2 ? "#2c2f36" : "#32353d"; ctx.fillRect(0, r * lh, W, lh);
-      if (r) { ctx.fillStyle = "#1d1f24"; ctx.fillRect(0, r * lh - 1, W, 2); }
+      ctx.fillStyle = r % 2 ? "#24201d" : "#2a2622"; ctx.fillRect(0, r * lh, W, lh);   // la bande : encre chaude (DA)
+      if (r) { ctx.fillStyle = "#14120f"; ctx.fillRect(0, r * lh - 1, W, 2); }
       if (ROWS() > 1) { ctx.fillStyle = proj.speakers[r].color; ctx.fillRect(0, r * lh + 3, 4, lh - 6); }
     }
     // ce qui est déjà enregistré : un trait sous les répliques concernées
@@ -410,9 +410,9 @@
       if (end - textEnd > fs * 1.2) ctx.fillRect(textEnd + 2, y + fs * 0.36, end - textEnd - 2, Math.max(2, fs * 0.07));
       ctx.globalAlpha = 1;
     });
-    // trait de synchro
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(bar - 1, 0, 2, H);
+    // trait de synchro : la barre rouge de la DA, avec son halo
+    ctx.save(); ctx.shadowColor = "rgba(255,59,47,.9)"; ctx.shadowBlur = 10;
+    ctx.fillStyle = "#ff3b2f"; ctx.fillRect(bar - 1.5, 0, 3, H); ctx.restore();
     markActiveLine(t);
 
     $("#st-time").textContent = fmt(t);

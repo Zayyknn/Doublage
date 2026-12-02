@@ -574,7 +574,7 @@ body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on)
   nav.tabs button svg { display: none; }
   nav.tabs button:hover:not(.on) { color: #fff; background: none; }
   nav.tabs button.on { color: #fff; font-weight: 700; }
-  nav.tabs button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 2px; background: #e50914; }
+  nav.tabs button.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 2px; background: var(--sync); }
   nav.tabs .badge { position: absolute; top: 4px; right: 0; margin: 0; }
   header.top { position: fixed; top: 14px; right: 4%; z-index: 21; }
   .app, .app:has(#v-studio.on #st-editor:not(.hidden)), .app:has(#v-dub.on #st-editor:not(.hidden)) { margin: 0; padding: 92px 4% 48px; max-width: none; }
@@ -599,7 +599,7 @@ body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on)
   border: 2px solid rgba(255,255,255,.85); background: rgba(0,0,0,.25); backdrop-filter: blur(6px); transition: background .2s; box-sizing: border-box; }
 .nf-round:hover { background: rgba(255,255,255,.2); } .nf-round svg { width: 20px; height: 20px; }
 .nf-dots { position: absolute; z-index: 1; right: 4%; bottom: 22px; display: flex; gap: 6px; }
-.nf-dots i { width: 22px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); cursor: pointer; } .nf-dots i.on { background: #e50914; }
+.nf-dots i { width: 22px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); cursor: pointer; } .nf-dots i.on { background: var(--sync); }
 .nf-row { margin: 0 0 22px; }
 .nf-row h3 { font-size: 20px; font-weight: 750; margin: 0 2px 10px; }
 .nf-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 12px; scrollbar-width: none; }
@@ -617,7 +617,7 @@ body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on)
 .nf-wide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.85), transparent 55%); }
 .nf-wide b { position: absolute; z-index: 1; left: 12px; right: 52px; bottom: 10px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nf-wide small { position: absolute; z-index: 1; right: 10px; bottom: 11px; font-size: 12px; color: rgba(255,255,255,.8); }
-.nf-wide .bar { position: absolute; z-index: 1; left: 0; bottom: 0; height: 3px; background: #e50914; }
+.nf-wide .bar { position: absolute; z-index: 1; left: 0; bottom: 0; height: 3px; background: var(--sync); }
 /* fiche du film */
 .nf-modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); backdrop-filter: blur(14px); display: grid; place-items: start center; padding: 4vh 16px;
   animation: fade .25s; overflow-y: auto; }
@@ -712,9 +712,9 @@ details.adv[open] summary { margin-bottom: 10px; }
 .set-nav button i { font-style: normal; width: 22px; text-align: center; }
 .set-nav button:hover { color: #fff; background: rgba(255,255,255,.06); }
 .set-nav button.on { color: #fff; background: rgba(255,255,255,.1); }
-.set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: #e50914; }
+.set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--sync); }
 .set-nav button:focus-visible { outline: 2px solid #fff; }
-.set-dot { width: 8px; height: 8px; border-radius: 50%; background: #e50914; margin-left: auto; }
+.set-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sync); margin-left: auto; }
 .set-pane { display: none; animation: setIn .25s ease; }
 .set-pane.on { display: block; }
 @keyframes setIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -737,7 +737,7 @@ details.set-block summary { margin: 0; }
 .fond-tile { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px;
   background: rgba(20,20,24,.72); border: 2px solid rgba(255,255,255,.08); transition: border-color .2s, transform .2s; }
 .fond-tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.25); }
-.fond-tile.on { border-color: #e50914; box-shadow: 0 0 0 4px rgba(229,9,20,.18); }
+.fond-tile.on { border-color: var(--sync); box-shadow: 0 0 0 4px rgba(255,59,47,.18); }
 .fond-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .fond-tile strong { font-size: 16px; color: #fff; margin-top: 6px; }
 .fond-tile small { font-size: 13px; color: rgba(255,255,255,.55); line-height: 1.4; }
@@ -747,7 +747,7 @@ details.set-block summary { margin: 0; }
 .ft-img { background: linear-gradient(135deg, #e5a50a 0%, #c0392b 55%, #2c1a4d 100%); position: relative; }
 .ft-img::after { content: ""; position: absolute; left: 22%; bottom: 18%; width: 28%; height: 50%; border-radius: 40% 40% 6px 6px; background: rgba(0,0,0,.35); }
 .ft-vid { background: radial-gradient(circle at 30% 30%, #3a4a6b, #12151d); }
-.fond-tile.on .ft-art { box-shadow: inset 0 0 0 1px rgba(229,9,20,.4); }
+.fond-tile.on .ft-art { box-shadow: inset 0 0 0 1px rgba(255,59,47,.4); }
 @media (max-width: 900px) {
   .set-layout { grid-template-columns: 1fr; }
   .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; }
@@ -756,3 +756,122 @@ details.set-block summary { margin: 0; }
   .fond-tiles { grid-template-columns: 1fr; }
   .set-row { flex-direction: column; align-items: stretch; }
 }
+
+/* =====================================================================================================
+   DIRECTION ARTISTIQUE — STUDIO RYTHMO
+   L'idée : la bande rythmo. Une salle obscure (encre chaude), le texte couleur ivoire de la bande,
+   la BARRE DE SYNCHRO rouge (le repère où l'on parle) comme seul accent, et LA BANDE : une suite de
+   couleurs, une par personnage, en signature (haut de l'écran, titres de cartes).
+   Titres : Bricolage Grotesque · texte : Figtree · écriture « à la main » : Caveat.
+   ===================================================================================================== */
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 700; font-display: swap; src: url(/fonts/bricolage-grotesque-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-display: swap; src: url(/fonts/bricolage-grotesque-latin-800.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 700; font-display: swap; src: url(/fonts/bricolage-grotesque-latin-ext-700.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Bricolage Grotesque"; font-weight: 800; font-display: swap; src: url(/fonts/bricolage-grotesque-latin-ext-800.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Figtree"; font-weight: 400; font-display: swap; src: url(/fonts/figtree-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-weight: 500; font-display: swap; src: url(/fonts/figtree-latin-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-weight: 600; font-display: swap; src: url(/fonts/figtree-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-weight: 700; font-display: swap; src: url(/fonts/figtree-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Figtree"; font-weight: 400; font-display: swap; src: url(/fonts/figtree-latin-ext-400.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Figtree"; font-weight: 600; font-display: swap; src: url(/fonts/figtree-latin-ext-600.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Figtree"; font-weight: 700; font-display: swap; src: url(/fonts/figtree-latin-ext-700.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Caveat"; font-weight: 700; font-display: swap; src: url(/fonts/caveat-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Caveat"; font-weight: 700; font-display: swap; src: url(/fonts/caveat-latin-ext-700.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  --ink: #0e0c0b; --ink-2: #161412; --ink-3: #1f1c19; --ink-4: #2a2622;
+  --ivory: #f6efe3;
+  --sync: #ff3b2f; --sync-hi: #ff5a48;
+  --c1: #3fa9ff; --c2: #ff7a35; --c3: #3ddc84; --c4: #ffd23f; --c5: #c77dff; --c6: #2ee6d6;
+  --bande: linear-gradient(90deg, var(--c1) 0 16.6%, var(--c2) 0 33.3%, var(--c3) 0 50%, var(--c4) 0 66.6%, var(--c5) 0 83.3%, var(--c6) 0);
+  --bg: var(--ink);
+  --text: var(--ivory);
+  --muted: rgba(246, 239, 227, .62);
+  --faint: rgba(246, 239, 227, .34);
+  --glass: rgba(31, 28, 25, .62);
+  --glass-strong: rgba(42, 38, 34, .8);
+  --line: rgba(246, 239, 227, .09);
+  --line-strong: rgba(246, 239, 227, .2);
+  --accent: var(--sync);
+  --accent-2: #ffb547;
+  --radius: 18px;
+  --font: "Figtree", ui-sans-serif, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --display: "Bricolage Grotesque", "Figtree", ui-sans-serif, sans-serif;
+  --hand: "Caveat", "Segoe Print", cursive;
+}
+
+/* ---- la salle obscure : encre chaude, halo rouge de la barre, grain de pellicule ---- */
+body, body:has(#v-dub.on), body:has(#v-lib.on) { background: var(--ink); font-family: var(--font); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(60vmax 40vmax at 8% -10%, rgba(255, 59, 47, .16), transparent 60%),
+    radial-gradient(50vmax 40vmax at 100% 110%, rgba(255, 181, 71, .07), transparent 60%),
+    radial-gradient(120vmax 80vmax at 50% 50%, transparent 55%, rgba(0, 0, 0, .55)); }
+body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+body.salle-bg .aurora { display: none; }
+
+/* ---- typographie ---- */
+h1, h2, h3, .set-pane > h2, .nav-brand, .brand { font-family: var(--display); }
+h1 { font-weight: 800; letter-spacing: -.025em; }
+@media (min-width: 1000px) { h1 { font-size: 42px; } }
+.lede { color: var(--muted); }
+::selection { background: var(--sync); color: #fff; }
+
+/* ---- navigation : la bande en signature tout en haut ---- */
+@media (min-width: 1000px) {
+  nav.tabs::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--bande); opacity: .9; }
+  nav.tabs.solid { background: rgba(14, 12, 11, .94); box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(0, 0, 0, .45); }
+  nav.tabs button { font-family: var(--font); font-weight: 600; letter-spacing: .005em; }
+  nav.tabs button.on { font-weight: 700; }
+  nav.tabs button.on::after { height: 3px; background: var(--sync); box-shadow: 0 0 14px rgba(255, 59, 47, .6); }
+  .nav-brand { font-weight: 800; letter-spacing: -.02em; }
+}
+nav.tabs .badge, .set-dot { background: var(--sync); box-shadow: 0 0 10px rgba(255, 59, 47, .7); }
+
+/* ---- cartes : verre fumé chaud, titre précédé de la barre de synchro ---- */
+.glass { background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(246, 239, 227, .04) inset, 0 24px 60px -30px rgba(0, 0, 0, .8); }
+.glass > h2, .card > h2 { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .14em; color: var(--muted);
+  display: flex; align-items: center; gap: 10px; }
+.glass > h2::before, .card > h2::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--sync); box-shadow: 0 0 10px rgba(255, 59, 47, .6); }
+.set-block { background: var(--glass); border-color: var(--line); }
+.set-block h3 { font-family: var(--display); }
+
+/* ---- boutons : ivoire (action), rouge (enregistrer), fumé (le reste) ---- */
+.btn { font-family: var(--font); font-weight: 600; background: var(--ink-3); border: 1px solid var(--line); color: var(--ivory); border-radius: 12px;
+  transition: background .2s, border-color .2s, transform .15s, box-shadow .2s; }
+.btn:hover:not(:disabled) { background: var(--ink-4); border-color: var(--line-strong); }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn.primary { background: var(--ivory); color: var(--ink); border-color: transparent; box-shadow: 0 10px 30px -14px rgba(246, 239, 227, .5); }
+.btn.primary:hover:not(:disabled) { background: #fff; color: var(--ink); }
+.btn.ghost { background: transparent; }
+.btn.rec, .btn.ctl.rec { background: var(--sync); color: #fff; box-shadow: 0 10px 28px -10px rgba(255, 59, 47, .8); }
+.btn.rec:hover:not(:disabled) { background: var(--sync-hi); }
+#upd-go { background: var(--sync); color: #fff; box-shadow: 0 0 0 0 rgba(255, 59, 47, .6); animation: updPulse 2.4s ease-out infinite; }
+@keyframes updPulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 47, .55); } 70% { box-shadow: 0 0 0 12px rgba(255, 59, 47, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 47, 0); } }
+.btn:focus-visible, .fond-tile:focus-visible, .set-nav button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+
+/* ---- champs ---- */
+input, select, textarea { font-family: var(--font); }
+.field input, .field select, .field textarea { background: var(--ink-2); border-color: var(--line); }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: rgba(255, 59, 47, .6); box-shadow: 0 0 0 3px rgba(255, 59, 47, .15); outline: none; }
+.switch input:checked + i { background: var(--sync); }
+
+/* ---- zone de dépôt : un morceau de bande rythmo ---- */
+.drop { background: repeating-linear-gradient(180deg, transparent 0 28px, rgba(246, 239, 227, .025) 28px 29px), var(--ink-2);
+  border: 1.5px dashed rgba(246, 239, 227, .18); position: relative; overflow: hidden; }
+.drop::after { content: ""; position: absolute; top: 0; bottom: 0; left: 22%; width: 2px; background: var(--sync); opacity: .55; box-shadow: 0 0 12px var(--sync); }
+.drop:hover { border-color: rgba(255, 59, 47, .55); }
+.drop strong { font-family: var(--display); font-size: 17px; }
+
+/* ---- vignettes, badges ---- */
+.scene-card, .lib-film .pp, .nf-film .pp { border-radius: 12px; }
+.badge-lib.ok { color: #7ef0a8; }
+.progress > div, .upd-bar i { background: var(--sync); }
+
+/* ---- touches d'écriture : la main de la bande rythmo ---- */
+.hand { font-family: var(--hand); font-weight: 700; letter-spacing: .01em; }
+.set-head h1::after, #v-studio #st-home > h1::after, #v-lib > h1::after { content: ""; display: block; width: 46px; height: 4px; margin-top: 10px; border-radius: 3px; background: var(--bande); }
+#st-editor:not(.client) .card.foldable > h2 { justify-content: flex-start; }
+#st-editor:not(.client) .card.foldable > h2::after { margin-left: auto; }

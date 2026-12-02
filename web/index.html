@@ -380,8 +380,6 @@
         <button data-pane="set-films"><i>🎞</i>Fiches des films</button>
         <button data-pane="set-look"><i>🎨</i>Apparence</button>
         <button data-pane="set-phone"><i>📱</i>Téléphone</button>
-        <button data-pane="set-voix"><i>🗣</i>Voix et traduction</button>
-        <button data-pane="set-qualite"><i>⚙️</i>Qualité</button>
         <button data-pane="set-pc"><i>💻</i>Ce PC<b class="set-dot hidden" id="set-upd-dot"></b></button>
       </nav>
       <div class="set-main">
@@ -415,10 +413,10 @@
 
         <div class="set-pane" id="set-look">
           <h2>Apparence</h2>
-          <p class="set-sub">Le fond des onglets Préparer, Bibliothèque et Réglages.</p>
+          <p class="set-sub">Le fond des onglets Préparer et Réglages.</p>
           <div class="set-block">
             <label class="field"><span>Fond d'écran</span><select id="bg-mode">
-              <option value="aurora">Dégradé de couleurs</option><option value="studio">Photo Studio Rythmo</option><option value="photo">Ma photo</option></select></label>
+              <option value="salle">Salle obscure (Studio Rythmo)</option><option value="aurora">Dégradé de couleurs</option><option value="studio">Photo Studio Rythmo</option><option value="photo">Ma photo</option></select></label>
             <div class="bg-row"><div class="bg-preview" id="bg-preview"></div>
               <div class="btns"><label class="btn small">Choisir une photo<input type="file" id="bg-file" accept="image/*" hidden></label>
               <button class="btn small ghost" id="bg-remove">Retirer</button></div></div>
@@ -432,7 +430,8 @@
           <div class="set-block"><div id="phone-box"></div></div>
         </div>
 
-        <div class="set-pane" id="set-voix">
+        <div class="hidden" aria-hidden="true">  <!-- doublage automatique (hors menu) : champs gardés pour app.js -->
+        <div id="set-voix">
           <h2>Voix et traduction</h2>
           <p class="set-sub">Pour le doublage automatique.</p>
           <div class="set-block">
@@ -454,7 +453,7 @@
           </div>
         </div>
 
-        <div class="set-pane" id="set-qualite">
+        <div id="set-qualite">
           <h2>Qualité</h2>
           <p class="set-sub">Vidéos téléchargées et transcription.</p>
           <div class="set-block">
@@ -462,6 +461,8 @@
               <select id="ytb" data-auto><option value="360">360p (rapide)</option><option value="1080">1080p</option><option value="best">La meilleure</option></select></label>
             <label class="toggle"><span>Séparer la voix de la musique avant la transcription<small>Plus précis sur les vidéos avec musique, un peu plus long</small></span><span class="switch"><input type="checkbox" id="demucs" data-auto><i></i></span></label>
           </div>
+        </div>
+
         </div>
 
         <div class="set-pane" id="set-pc">
