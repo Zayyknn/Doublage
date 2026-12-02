@@ -489,9 +489,35 @@ $("#save").addEventListener("click", async () => {
     system = await api("/api/system");
     renderSettings();
     renderSystem();
-    toast("Réglages enregistrés");
+    window.setSaved ? window.setSaved() : toast("Réglages enregistrés");
   } catch (err) { toast(err.message); }
 });
+
+// Réglages en rubriques : menu à gauche, une rubrique à la fois (gardée pour la prochaine visite)
+const SET_PANE = "studio-set-pane";
+function showPane(id) {
+  if (!document.getElementById(id)) id = "set-jouer";
+  document.querySelectorAll(".set-pane").forEach((p) => p.classList.toggle("on", p.id === id));
+  document.querySelectorAll("#set-nav [data-pane]").forEach((b) => b.classList.toggle("on", b.dataset.pane === id));
+  try { localStorage.setItem(SET_PANE, id); } catch {}
+}
+document.querySelectorAll("#set-nav [data-pane]").forEach((b) => b.addEventListener("click", () => showPane(b.dataset.pane)));
+try { showPane(localStorage.getItem(SET_PANE) || "set-jouer"); } catch { showPane("set-jouer"); }
+// « ✓ Enregistré » en haut à droite après chaque changement
+let savedTimer;
+window.setSaved = () => {
+  const el = $("#set-saved"); el.classList.add("on");
+  clearTimeout(savedTimer); savedTimer = setTimeout(() => el.classList.remove("on"), 1800);
+};
+// Qualité, expressivité : enregistrées dès qu'on les change (sans bouton)
+document.querySelectorAll("#v-settings [data-auto]").forEach((el) => el.addEventListener("change", async () => {
+  try {
+    settings = await post("/api/settings", {
+      "ytb_resolution": $("#ytb").value, "demucs": $("#demucs").checked, "chatterbox_tts.exaggeration": $("#cb-exag").value,
+    });
+    window.setSaved();
+  } catch (err) { toast(err.message); }
+}));
 
 $("#rerun-wizard").addEventListener("click", () => window.openWizard && window.openWizard());
 $("#logout").addEventListener("click", async () => { await post("/logout"); location.href = "/login"; });
@@ -518,6 +544,7 @@ async function checkUpdate(force) {
   else info.textContent = `Version ${update.current} — à jour.`;
   $("#upd-go").classList.toggle("hidden", !update.newer);
   $("#upd-badge").classList.toggle("hidden", !update.newer);  // pastille rouge sur Réglages
+  $("#set-upd-dot").classList.toggle("hidden", !update.newer);  // et sur la rubrique « Ce PC »
   $("#upd-go").textContent = update.newer ? `Mettre à jour (${update.latest})` : "Mettre à jour";
   return update;
 }
@@ -583,7 +610,7 @@ function toJpeg(file) {
 }
 $("#bg-mode").addEventListener("change", (e) => {
   try { localStorage.setItem(BG_KEY, e.target.value); } catch {}
-  applyBackground();
+  applyBackground(); window.setSaved && window.setSaved();
   if (e.target.value === "photo" && $("#bg-remove").disabled) $("#bg-file").click();
 });
 $("#bg-file").addEventListener("change", async (e) => {

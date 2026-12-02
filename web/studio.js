@@ -1398,7 +1398,6 @@
   // l'extrait de 10 s, « video » l'extrait seul, « image » l'image seule.
   const FOND = "studio-fond-accueil";
   const nfMode = () => { try { return localStorage.getItem(FOND) || "image-video"; } catch { return "image-video"; } };
-  const FOND_TXT = { "image-video": "🖼 → 🎬 Image puis vidéo", video: "🎬 Vidéo de la scène", image: "🖼 Image du film" };
   function nfBackdrop(img, video, g, onDone) {
     const src = nfArt(g, "backdrop.jpg") || nfStill(g), mode = nfMode();
     // titre déjà écrit dans l'image du film (réglé sur la fiche) : pas de logo par-dessus tant que l'image est là
@@ -1419,7 +1418,9 @@
       video.addEventListener("playing", () => { if (img._tok === tok) { img.classList.remove("on"); showTitle(true); } }, { once: true });
     }, 2500);
   }
-  function nfFondButton() { $("#nf-fond").textContent = FOND_TXT[nfMode()]; if ($("#fond-mode")) $("#fond-mode").value = nfMode(); }
+  function nfFondButton() {   // Réglages → Accueil de Jouer : la vignette choisie
+    document.querySelectorAll("[data-fond]").forEach((t) => t.classList.toggle("on", t.dataset.fond === nfMode()));
+  }
   function nfSetFond(m) {
     try { localStorage.setItem(FOND, m); } catch {}
     nfFondButton();
@@ -1470,8 +1471,7 @@
     $("#nf-dots").querySelectorAll("[data-h]").forEach((d) => (d.onclick = () => nfShowHero(Number(d.dataset.h))));
   }
   setTimeout(() => {
-    $("#nf-fond").onclick = () => { const order = ["image-video", "video", "image"]; nfSetFond(order[(order.indexOf(nfMode()) + 1) % 3]); };
-    if ($("#fond-mode")) $("#fond-mode").onchange = (e) => nfSetFond(e.target.value);
+    document.querySelectorAll("[data-fond]").forEach((t) => (t.onclick = () => { nfSetFond(t.dataset.fond); window.setSaved && window.setSaved(); }));
     nfFondButton();
   }, 0);
   function nfSheet(g) {         // la fiche du film, comme dans IPTVX

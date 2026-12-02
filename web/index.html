@@ -46,7 +46,6 @@
           </div>
         </div>
         <div class="nf-dots" id="nf-dots"></div>
-        <button class="nf-fond" id="nf-fond" title="Fond de l'accueil : image du film, vidéo de la scène, ou l'image puis la vidéo"></button>
       </section>
       <div id="nf-rows"></div>
       <div id="db-scenes" class="hidden"></div>
@@ -374,77 +373,113 @@
 
   <!-- ============================== RÉGLAGES ============================== -->
   <section class="view" id="v-settings">
-    <h1>Réglages</h1>
-    <p class="lede">Enregistrés sur ton PC, dans config.yaml.</p>
+    <div class="set-head"><h1>Réglages</h1><span class="set-saved" id="set-saved">✓ Enregistré</span></div>
+    <div class="set-layout">
+      <nav class="set-nav" id="set-nav">
+        <button data-pane="set-jouer" class="on"><i>🎬</i>Accueil de Jouer</button>
+        <button data-pane="set-films"><i>🎞</i>Fiches des films</button>
+        <button data-pane="set-look"><i>🎨</i>Apparence</button>
+        <button data-pane="set-phone"><i>📱</i>Téléphone</button>
+        <button data-pane="set-voix"><i>🗣</i>Voix et traduction</button>
+        <button data-pane="set-qualite"><i>⚙️</i>Qualité</button>
+        <button data-pane="set-pc"><i>💻</i>Ce PC<b class="set-dot hidden" id="set-upd-dot"></b></button>
+      </nav>
+      <div class="set-main">
 
-    <div class="glass card">
-      <h2>Fiches des films</h2>
-      <p class="hint" style="margin-top:0">Chaque scène reçoit toute seule la fiche de son film d'après son nom (« Iron Man », « Harry Potter 4 ») : jaquette, grande image HD, logo du titre, résumé et catégories. Sans clé ni compte.</p>
-      <div class="btns"><button class="btn small primary" id="films-scan">🔄 Rechercher les fiches de toutes les scènes</button></div>
-      <p class="hint hidden" id="films-scan-state"></p>
-      <details class="adv"><summary>Option : clé TMDB (jaquettes en français)</summary>
-        <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
-        <div class="btns"><button class="btn small" id="tmdb-save">Enregistrer la clé</button></div>
-      </details>
-    </div>
+        <div class="set-pane on" id="set-jouer">
+          <h2>Accueil de Jouer</h2>
+          <p class="set-sub">Ce qui passe en grand derrière le titre du film, sur l'accueil et sur les fiches.</p>
+          <div class="fond-tiles">
+            <button class="fond-tile" data-fond="image-video"><span class="ft-art"><em class="ft-img"></em><b>→</b><em class="ft-vid">▶</em></span>
+              <strong>Image puis vidéo</strong><small>L'image du film quelques secondes, puis la scène se joue</small></button>
+            <button class="fond-tile" data-fond="video"><span class="ft-art"><em class="ft-vid wide">▶</em></span>
+              <strong>Vidéo</strong><small>La scène se joue tout de suite</small></button>
+            <button class="fond-tile" data-fond="image"><span class="ft-art"><em class="ft-img wide"></em></span>
+              <strong>Image</strong><small>L'image du film seulement, sans vidéo</small></button>
+          </div>
+        </div>
 
-    <div class="glass card">
-      <h2>Accueil de Jouer</h2>
-      <label class="field"><span>Fond de l'accueil et des fiches</span>
-        <select id="fond-mode"><option value="image-video">L'image du film, puis la scène qui se joue</option>
-          <option value="video">La vidéo de la scène</option><option value="image">L'image du film seulement</option></select></label>
-      <p class="hint">Se change aussi avec le petit bouton en bas à gauche de l'accueil.</p>
-    </div>
+        <div class="set-pane" id="set-films">
+          <h2>Fiches des films</h2>
+          <p class="set-sub">Chaque scène reçoit toute seule la fiche de son film d'après son nom (« Iron Man », « Harry Potter 4 ») : jaquette, grande image HD, logo du titre, résumé et catégories. Sans clé ni compte.</p>
+          <div class="set-block">
+            <div class="set-row"><div><strong>Toutes les scènes</strong><small>Refait les fiches et cherche celles qui manquent</small></div>
+              <button class="btn primary" id="films-scan">🔄 Rechercher</button></div>
+            <p class="set-state hidden" id="films-scan-state"></p>
+          </div>
+          <details class="set-block adv"><summary>Option : clé TMDB (jaquettes en français)</summary>
+            <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
+            <div class="btns"><button class="btn small" id="tmdb-save">Enregistrer la clé</button></div>
+          </details>
+        </div>
 
-    <div class="glass card">
-      <h2>Traduction (IA)</h2>
-      <label class="field"><span>Service</span><select id="llm-preset"></select></label>
-      <label class="field"><span>Adresse de l'API</span><input type="url" id="llm-url"></label>
-      <label class="field"><span>Modèle</span><input type="text" id="llm-model"></label>
-      <label class="field" id="llm-key-field"><span>Clé API</span><input type="password" id="llm-key" placeholder="Laisser vide pour garder la clé enregistrée"></label>
-      <p class="hint" id="llm-hint"></p>
-      <div id="ollama-box" class="hidden"></div>
-    </div>
+        <div class="set-pane" id="set-look">
+          <h2>Apparence</h2>
+          <p class="set-sub">Le fond des onglets Préparer, Bibliothèque et Réglages.</p>
+          <div class="set-block">
+            <label class="field"><span>Fond d'écran</span><select id="bg-mode">
+              <option value="aurora">Dégradé de couleurs</option><option value="studio">Photo Studio Rythmo</option><option value="photo">Ma photo</option></select></label>
+            <div class="bg-row"><div class="bg-preview" id="bg-preview"></div>
+              <div class="btns"><label class="btn small">Choisir une photo<input type="file" id="bg-file" accept="image/*" hidden></label>
+              <button class="btn small ghost" id="bg-remove">Retirer</button></div></div>
+            <p class="hint" style="margin-top:10px">« Ma photo » reste sur cet ordinateur.</p>
+          </div>
+        </div>
 
-    <div class="glass card">
-      <h2>Téléphone</h2>
-      <div id="phone-box"></div>
-    </div>
+        <div class="set-pane" id="set-phone">
+          <h2>Téléphone</h2>
+          <p class="set-sub">Utiliser Studio Rythmo depuis un téléphone.</p>
+          <div class="set-block"><div id="phone-box"></div></div>
+        </div>
 
-    <div class="glass card">
-      <h2>Voix locales</h2>
-      <p style="margin:0 0 12px;color:var(--muted)">Kokoro (gratuit, hors ligne) et Chatterbox (garde la voix d'origine). Environ 4 Go.</p>
-      <div id="voices-box"></div>
-    </div>
+        <div class="set-pane" id="set-voix">
+          <h2>Voix et traduction</h2>
+          <p class="set-sub">Pour le doublage automatique.</p>
+          <div class="set-block">
+            <h3>Traduction (IA)</h3>
+            <label class="field"><span>Service</span><select id="llm-preset"></select></label>
+            <label class="field"><span>Adresse de l'API</span><input type="url" id="llm-url"></label>
+            <label class="field"><span>Modèle</span><input type="text" id="llm-model"></label>
+            <label class="field" id="llm-key-field"><span>Clé API</span><input type="password" id="llm-key" placeholder="Laisser vide pour garder la clé enregistrée"></label>
+            <p class="hint" id="llm-hint"></p>
+            <div id="ollama-box" class="hidden"></div>
+            <div class="btns"><button class="btn small primary" id="save">Enregistrer la traduction</button></div>
+          </div>
+          <div class="set-block">
+            <h3>Voix locales</h3>
+            <p class="hint" style="margin-top:0">Kokoro (gratuit, hors ligne) et Chatterbox (garde la voix d'origine). Environ 4 Go.</p>
+            <div id="voices-box"></div>
+            <label class="field" id="cb-field"><span>Expressivité de Chatterbox</span>
+              <select id="cb-exag" data-auto><option value="0.3">Calme</option><option value="0.5">Naturelle</option><option value="0.8">Expressive</option><option value="1.2">Très expressive</option></select></label>
+          </div>
+        </div>
 
-    <div class="glass card">
-      <h2>Qualité</h2>
-      <label class="field"><span>Qualité des vidéos YouTube</span>
-        <select id="ytb"><option value="360">360p (rapide)</option><option value="1080">1080p</option><option value="best">La meilleure</option></select></label>
-      <label class="toggle"><span>Séparer la voix de la musique avant la transcription<small>Plus précis sur les vidéos avec musique, un peu plus long</small></span><span class="switch"><input type="checkbox" id="demucs"><i></i></span></label>
-      <label class="field" id="cb-field"><span>Expressivité de Chatterbox</span>
-        <select id="cb-exag"><option value="0.3">Calme</option><option value="0.5">Naturelle</option><option value="0.8">Expressive</option><option value="1.2">Très expressive</option></select></label>
-    </div>
+        <div class="set-pane" id="set-qualite">
+          <h2>Qualité</h2>
+          <p class="set-sub">Vidéos téléchargées et transcription.</p>
+          <div class="set-block">
+            <label class="field"><span>Qualité des vidéos YouTube</span>
+              <select id="ytb" data-auto><option value="360">360p (rapide)</option><option value="1080">1080p</option><option value="best">La meilleure</option></select></label>
+            <label class="toggle"><span>Séparer la voix de la musique avant la transcription<small>Plus précis sur les vidéos avec musique, un peu plus long</small></span><span class="switch"><input type="checkbox" id="demucs" data-auto><i></i></span></label>
+          </div>
+        </div>
 
-    <div class="glass card">
-      <h2>Fond d'écran</h2>
-      <label class="field"><span>Fond</span><select id="bg-mode">
-        <option value="aurora">Dégradé de couleurs</option><option value="studio">Photo Studio Rythmo</option><option value="photo">Ma photo</option></select></label>
-      <div class="bg-row"><div class="bg-preview" id="bg-preview"></div>
-        <div class="btns"><label class="btn small">Choisir une photo<input type="file" id="bg-file" accept="image/*" hidden></label>
-        <button class="btn small ghost" id="bg-remove">Retirer</button></div></div>
-      <p class="hint" style="margin-top:10px">« Ma photo » reste sur cet ordinateur.</p>
-    </div>
+        <div class="set-pane" id="set-pc">
+          <h2>Ce PC</h2>
+          <p class="set-sub" id="sys-detail"></p>
+          <div class="set-block">
+            <div class="set-row"><div><strong>Version</strong><small id="upd-info">Version…</small></div>
+              <button class="btn" id="upd-check">Rechercher une mise à jour</button></div>
+          </div>
+          <div class="set-block">
+            <div class="set-row"><div><strong>Assistant de départ</strong><small>Refaire les choix du premier lancement</small></div>
+              <button class="btn" id="rerun-wizard">Relancer</button></div>
+            <div class="set-row"><div><strong>Session</strong><small>Quitter sur cet appareil</small></div>
+              <button class="btn ghost" id="logout">Se déconnecter</button></div>
+          </div>
+        </div>
 
-    <button class="btn primary" id="save">Enregistrer</button>
-
-    <div class="glass card" style="margin-top:14px">
-      <h2>Ce PC</h2>
-      <p id="sys-detail" style="margin:0 0 14px;color:var(--muted)"></p>
-      <p id="upd-info" style="margin:0 0 14px;color:var(--muted)">Version…</p>
-      <div class="btns"><button class="btn small" id="upd-check">Rechercher une mise à jour</button>
-      <button class="btn small" id="rerun-wizard">Relancer l'assistant</button>
-      <button class="btn small ghost" id="logout">Se déconnecter</button></div>
+      </div>
     </div>
   </section>
 </div>
