@@ -255,6 +255,28 @@ def films_refresh():
     return {"films": n}
 
 
+@router.post("/films/rescan")
+def films_rescan():
+    """Réglages → « Rechercher les fiches de toutes les scènes » : chaque fiche sera refaite (film choisi à la main
+    gardé), et les scènes sans film cherchées à nouveau. Renvoie les scènes, à passer une par une à /film/auto."""
+    ids = []
+    if STUDIO.exists():
+        for path in sorted(STUDIO.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            if not (path / "meta.json").exists():
+                continue
+            with lock:
+                meta = read(path, "meta.json", {})
+                if meta.get("film"):
+                    meta["film_refresh"] = True
+                elif meta.get("film_manual"):
+                    continue   # « aucun film » choisi à la main : on n'y touche pas
+                else:
+                    meta["film_checked"] = 0
+                write(path, "meta.json", meta)
+            ids.append(path.name)
+    return {"ids": ids}
+
+
 @router.post("/{project_id}/film/auto")
 def film_auto(project_id: str):
     """Devine le film d'après le nom de la scène (une seule fois par scène, sauf si on l'a choisi à la main)."""

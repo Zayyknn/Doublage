@@ -1542,6 +1542,21 @@
       D.toast("Clé TMDB enregistrée : les fiches des films se mettent à jour à l'ouverture de Jouer.", 5000);
     } catch (e) { D.toast(e.message, 5000); }
   };
+  // Réglages : toutes les fiches cherchées d'un coup, une scène après l'autre (Wikipédia limite le débit)
+  $("#films-scan").onclick = async () => {
+    const btn = $("#films-scan"), state = $("#films-scan-state");
+    btn.disabled = true; state.classList.remove("hidden");
+    let ids = [], found = 0;
+    try { ids = (await D.post("/api/studio/films/rescan")).ids; } catch (e) { state.textContent = e.message; btn.disabled = false; return; }
+    for (let i = 0; i < ids.length; i++) {
+      state.textContent = `Recherche… ${i + 1} / ${ids.length}`;
+      try { const r = await D.post(`/api/studio/${encodeURIComponent(ids[i])}/film/auto`); if (r.film) found++; } catch {}
+    }
+    state.textContent = `${found} fiche${found > 1 ? "s" : ""} de film sur ${ids.length} scène${ids.length > 1 ? "s" : ""}`
+      + (found < ids.length ? " — pour les autres, choisis le film dans la carte Film de Préparer" : "");
+    btn.disabled = false;
+    loadScenes();
+  };
   $("#nf-add").onclick = () => document.querySelector('nav.tabs [data-view="v-lib"]').click();
   $("#lib-prepare").onclick = () => document.querySelector('nav.tabs [data-view="v-studio"]').click();
   document.querySelector('nav.tabs [data-view="v-lib"]').addEventListener("click", () => loadScenes());

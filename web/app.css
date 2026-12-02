@@ -702,3 +702,7 @@ html.nf-lock, html.nf-lock body { overflow: hidden; }
 #db-home .nf-logo, #db-home #nf-title, .nf-sheet-head .nf-logo, .nf-sheet-head h2 { transition: opacity .5s; }
 #db-home.art-title .nf-logo, #db-home.art-title #nf-title, .art-title .nf-sheet-head .nf-logo, .art-title .nf-sheet-head h2 { opacity: 0; }
 .nf-art { display: block; margin-top: 6px; opacity: .75; }
+/* Réglages : option repliée */
+details.adv { margin-top: 14px; }
+details.adv summary { cursor: pointer; opacity: .7; font-size: 13px; }
+details.adv[open] summary { margin-bottom: 10px; }

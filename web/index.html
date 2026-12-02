@@ -378,10 +378,14 @@
     <p class="lede">Enregistrés sur ton PC, dans config.yaml.</p>
 
     <div class="glass card">
-      <h2>Fiches des films (TMDB)</h2>
-      <p class="hint" style="margin-top:0">Pour l'onglet Jouer : le logo du titre, les grandes images de fond et les jaquettes en français. Il faut une clé gratuite : crée un compte sur themoviedb.org, puis Paramètres → API → « Clé d'API ». Sans clé, les fiches viennent de Wikipédia (jaquette et résumé seulement).</p>
-      <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
-      <div class="btns"><button class="btn small primary" id="tmdb-save">Enregistrer la clé</button></div>
+      <h2>Fiches des films</h2>
+      <p class="hint" style="margin-top:0">Chaque scène reçoit toute seule la fiche de son film d'après son nom (« Iron Man », « Harry Potter 4 ») : jaquette, grande image HD, logo du titre, résumé et catégories. Sans clé ni compte.</p>
+      <div class="btns"><button class="btn small primary" id="films-scan">🔄 Rechercher les fiches de toutes les scènes</button></div>
+      <p class="hint hidden" id="films-scan-state"></p>
+      <details class="adv"><summary>Option : clé TMDB (jaquettes en français)</summary>
+        <label class="field"><span>Clé TMDB</span><input type="password" id="tmdb-key" placeholder="Colle ta clé TMDB" autocomplete="off"></label>
+        <div class="btns"><button class="btn small" id="tmdb-save">Enregistrer la clé</button></div>
+      </details>
     </div>
 
     <div class="glass card">
