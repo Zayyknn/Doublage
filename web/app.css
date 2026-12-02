@@ -697,3 +697,8 @@ html.nf-lock, html.nf-lock body { overflow: hidden; }
   border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); opacity: 0; transition: opacity .7s, transform .7s; pointer-events: none; }
 .nf-pcard.on { opacity: 1; transform: translateY(-50%) scale(1); }
 @media (max-width: 900px) { .nf-pcard { display: none; } }
+
+/* titre déjà dans l'image du film : logo et titre masqués tant que l'image est affichée */
+#db-home .nf-logo, #db-home #nf-title, .nf-sheet-head .nf-logo, .nf-sheet-head h2 { transition: opacity .5s; }
+#db-home.art-title .nf-logo, #db-home.art-title #nf-title, .art-title .nf-sheet-head .nf-logo, .art-title .nf-sheet-head h2 { opacity: 0; }
+.nf-art { display: block; margin-top: 6px; opacity: .75; }

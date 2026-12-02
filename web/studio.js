@@ -1380,10 +1380,14 @@
   const FOND_TXT = { "image-video": "🖼 → 🎬 Image puis vidéo", video: "🎬 Vidéo de la scène", image: "🖼 Image du film" };
   function nfBackdrop(img, video, g, onDone) {
     const src = nfArt(g, "backdrop.jpg") || nfStill(g), mode = nfMode();
+    // titre déjà écrit dans l'image du film (réglé sur la fiche) : pas de logo par-dessus tant que l'image est là
+    const box = img.closest(".nf-sheet-top") || $("#db-home"), artTitle = !!nfArt(g, "backdrop.jpg") && nfTitleInArt(g);
+    const showTitle = (on) => box.classList.toggle("art-title", !on);
     clearTimeout(img._t);
     const tok = (img._tok = (img._tok || 0) + 1);   // les minuteries d'un ancien affichage n'agissent plus
     const done = onDone ? () => { if (img._tok === tok) onDone(); } : null;
-    if (mode === "video") { img.classList.remove("on"); nfVideo(video, g.scenes[0], done); return; }
+    if (mode === "video") { showTitle(true); img.classList.remove("on"); nfVideo(video, g.scenes[0], done); return; }
+    showTitle(!artTitle);
     video._want = false; video._onEnd = null; video.pause(); video.classList.remove("on");
     if (img.dataset.src !== src) { img.classList.remove("on"); img.dataset.src = src; img.onload = () => img.classList.add("on"); img.src = src; }
     else img.classList.add("on");
@@ -1391,7 +1395,7 @@
     img._t = setTimeout(() => {   // un court instant d'image, puis l'extrait prend le relais
       if (img._tok !== tok) return;
       nfVideo(video, g.scenes[0], done);
-      video.addEventListener("playing", () => { if (img._tok === tok) img.classList.remove("on"); }, { once: true });
+      video.addEventListener("playing", () => { if (img._tok === tok) { img.classList.remove("on"); showTitle(true); } }, { once: true });
     }, 2500);
   }
   function nfFondButton() { $("#nf-fond").textContent = FOND_TXT[nfMode()]; if ($("#fond-mode")) $("#fond-mode").value = nfMode(); }
@@ -1399,6 +1403,17 @@
     try { localStorage.setItem(FOND, m); } catch {}
     nfFondButton();
     if (nfGroups.length) nfShowHero(nfHero);
+  }
+  const nfTitleInArt = (g) => g.scenes.some((x) => x.film && x.film.title_in_art);
+  async function nfToggleTitleInArt(g) {
+    const on = !nfTitleInArt(g);
+    await Promise.all(g.scenes.filter((x) => x.film).map((x) => {
+      x.film.title_in_art = on;
+      return fetch(`/api/studio/${encodeURIComponent(x.id)}/film/title-in-art`, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) }).catch(() => {});
+    }));
+    nfSheet(g);
+    if (nfGroups[nfHero] === g) nfShowHero(nfHero);
   }
   function nfLogo(img, title, g) {
     const logo = nfArt(g, "logo.png");
@@ -1457,6 +1472,10 @@
     requestAnimationFrame(() => $("#nf-sheet-more").classList.toggle("hidden", syn.scrollHeight <= syn.clientHeight + 2));
     $("#nf-sheet-more").onclick = () => { syn.classList.toggle("open"); $("#nf-sheet-more").textContent = syn.classList.contains("open") ? "⌃ Afficher moins" : "⌄ Afficher plus"; };
     $("#nf-sheet-more").textContent = "⌄ Afficher plus";
+    const ta = $("#nf-sheet-art");   // l'image du film porte déjà son titre : on masque le logo par-dessus
+    ta.classList.toggle("hidden", !nfArt(g, "backdrop.jpg") || !nfArt(g, "logo.png"));
+    ta.textContent = nfTitleInArt(g) ? "🔤 Afficher le logo sur l'image" : "🔤 Le titre est déjà sur l'image : masquer le logo";
+    ta.onclick = () => nfToggleTitleInArt(g);
     $("#nf-sheet-scenes").innerHTML = g.scenes.map((p, i) => `
       <div class="nf-sc" data-sc="${i}"><div class="th"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video><span>▶</span></div>
         <div class="tx"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>

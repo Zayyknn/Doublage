@@ -198,7 +198,7 @@ def projects():
 
 def _film_done(meta: dict) -> bool:
     """Fiche à jour ? Sinon l'accueil la (re)demande : fiche jamais cherchée, sans catégories, ou sans TMDB alors qu'une clé existe."""
-    if not meta.get("film_checked") or meta.get("film_refresh"):
+    if not meta.get("film_checked") or meta.get("film_refresh") or _recheck(meta):
         return False
     film = meta.get("film")
     if not film:
@@ -216,11 +216,19 @@ def film_search(q: str):
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
 
 
+def _recheck(meta: dict) -> bool:
+    """Aucun film trouvé par une recherche plus ancienne (« oss117 ») : on recherche avec la version actuelle."""
+    return not meta.get("film") and not meta.get("film_manual") and int(meta.get("film_checked") or 0) < films.FICHE_VERSION
+
+
 def _set_film(path: Path, wiki: str | None, manual: bool):
     film = films.fetch(wiki, path, str(load_key_or("tmdb.api_key", "") or "").strip()) if wiki else None
     with lock:
         meta = read(path, "meta.json", {})
-        meta["film"], meta["film_checked"] = film, True
+        old = meta.get("film") or {}
+        if film and old.get("title_in_art") and old.get("wiki") == film.get("wiki"):
+            film["title_in_art"] = True   # réglage fait à la main sur la fiche : gardé quand la fiche est refaite
+        meta["film"], meta["film_checked"] = film, films.FICHE_VERSION
         meta.pop("film_refresh", None)
         if manual:
             meta["film_manual"] = True
@@ -261,7 +269,7 @@ def film_auto(project_id: str):
             return {"film": _set_film(path, film["wiki"], manual=bool(meta.get("film_manual")))}
         except Exception as exc:
             return {"film": film, "error": str(exc)}
-    if meta.get("film_checked") or meta.get("film_manual"):
+    if (meta.get("film_checked") and not _recheck(meta)) or meta.get("film_manual"):
         return {"film": film}
     try:
         wiki = films.guess(meta.get("title") or project_id)
@@ -278,6 +286,18 @@ def film_set(project_id: str, data: dict = Body(...)):
         return {"film": _set_film(path, (data.get("wiki") or "").strip() or None, manual=True)}
     except Exception as exc:
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
+
+
+@router.post("/{project_id}/film/title-in-art")
+def film_title_in_art(project_id: str, data: dict = Body(...)):
+    """L'image de fond du film porte déjà son titre : l'accueil ne pose pas le logo par-dessus."""
+    path = project(project_id)
+    with lock:
+        meta = read(path, "meta.json", {})
+        if meta.get("film"):
+            meta["film"]["title_in_art"] = bool(data.get("on"))
+            write(path, "meta.json", meta)
+    return {"ok": True}
 
 
 @router.get("/{project_id}")

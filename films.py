@@ -15,8 +15,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-UA = {"User-Agent": "StudioRythmo/1.5 (application de doublage)"}
-FICHE_VERSION = 3   # 2 : logo du titre (Wikidata/Commons) ; 3 : affiche en 960 px (image de fond nette) ; une fiche plus ancienne est refaite
+UA = {"User-Agent": "StudioRythmo/1.5 (https://github.com/Zayyknn/Doublage)"}   # Wikimedia exige un contact, sinon 429
+FICHE_VERSION = 4   # 4 : images HD de Cinemeta/Metahub (fond 1920×1080, affiche, logo) ; 2 : logo du titre (Wikidata/Commons) ; 3 : affiche en 960 px (image de fond nette) ; une fiche plus ancienne est refaite
 # mots des noms de fichiers qui ne font pas partie du titre du film
 NOISE = {"bande", "rythmo", "scene", "scenes", "extrait", "vf", "vostfr", "hd", "fhd", "1080p", "720p", "mp4", "doublage",
          "monologue", "dialogue", "le", "la", "les", "de", "du", "des", "d", "l", "un", "une", "et"}
@@ -40,6 +40,7 @@ def _norm(text: str) -> list[str]:
 def clean_title(name: str) -> str:
     name = re.sub(r"\s+\d{1,2}-\d{1,2}\s+\d{1,2}h\d{2}.*$", "", name)          # date ajoutée par l'appli
     name = re.sub(r"[_\-–—|:]+", " ", name)
+    name = re.sub(r"(?<=[A-Za-z])(?=\d{2,})|(?<=\d)(?=[A-Za-z]{2,})", " ", name)   # « oss117 » -> « oss 117 »
     name = re.sub(r"\b(bande\s+rythmo|sc[eè]ne\s+[aà]\s+doubler)\b", " ", name, flags=re.I)
     return re.sub(r"\s+", " ", name).strip()
 
@@ -159,6 +160,21 @@ def guess(name: str) -> str | None:
                 return hit["title"]
         if len(have - NOISE) <= 1:
             break
+    # nom de la saga seul (« OSS 117 ») : le premier film dont le titre commence par ces mots
+    key = [w for w in _norm(" ".join(words)) if w not in NOISE]
+    if len(key) >= 2:
+        hits = [h["title"] for h in search(" ".join(key), 8) if _norm(h["title"])[:len(key)] == key]
+        if len(hits) > 1:   # plusieurs films de la saga : le plus consulté (« OSS 117 » -> Le Caire, pas celui de 1963)
+            try:
+                url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageviews&pvipdays=30&titles="
+                       + urllib.parse.quote("|".join(hits)))
+                views = {p["title"]: sum(v or 0 for v in (p.get("pageviews") or {}).values())
+                         for p in _get(url).get("query", {}).get("pages", {}).values()}
+                hits.sort(key=lambda t: -views.get(t, 0))
+            except Exception:
+                pass
+        if hits:
+            return hits[0]
     return None
 
 
@@ -223,8 +239,51 @@ def details(qid: str) -> dict:
             rating = m.group(1).replace(".", ","); break
     tmdb = next((str(v) for v in vals("P4947") if v), "")
     logo_file = next((str(v) for v in vals("P154") if v), "")   # logo du titre (Wikimedia Commons), sans clé
+    imdb = next((str(v) for v in vals("P345") if str(v).startswith("tt")), "")
     return {"genres": genres[:4], "studios": names["P272"][:3], "saga": (names["P179"] or [""])[0], "minutes": minutes,
-            "rating": rating, "cats": cats, "tmdb_id": tmdb, "logo_file": logo_file}
+            "rating": rating, "cats": cats, "tmdb_id": tmdb, "logo_file": logo_file, "imdb": imdb}
+
+
+# ------------------------------------------------------------------ images HD sans clé (Cinemeta / Metahub)
+# Catalogue public de Stremio : par identifiant IMDb, image de fond 1920×1080 sans texte, affiche, logo transparent.
+METAHUB = "https://images.metahub.space/%s/large/%s/img"
+
+
+def _width(path: Path) -> int:
+    try:
+        from PIL import Image
+        return Image.open(path).width
+    except Exception:
+        return 0
+
+
+def metahub_enrich(film: dict, folder: Path) -> dict:
+    imdb = film.get("imdb")
+    if not imdb:   # pas d'identifiant dans Wikidata : recherche par titre (et année) dans Cinemeta
+        hits = _get("https://v3-cinemeta.strem.io/catalog/movie/top/search=%s.json"
+                    % urllib.parse.quote(film["title"]), timeout=10).get("metas", [])
+        year = str(film.get("year") or "")
+        hit = next((h for h in hits if year and str(h.get("releaseInfo", "")).startswith(year)), None) or (hits[:1] or [None])[0]
+        imdb = (hit or {}).get("imdb_id") or (hit or {}).get("id", "")
+        if not str(imdb).startswith("tt"):
+            return film
+        film["imdb"] = imdb
+    tmp = folder / "poster.hd.jpg"
+    if _save(METAHUB % ("poster", imdb), tmp) and _width(tmp) > _width(folder / "poster.jpg"):
+        tmp.replace(folder / "poster.jpg"); film["poster"] = True
+    tmp.unlink(missing_ok=True)
+    if _save(METAHUB % ("background", imdb), folder / "backdrop.jpg"):
+        if _width(folder / "backdrop.jpg") >= 1000:
+            film["backdrop"] = True
+        else:
+            (folder / "backdrop.jpg").unlink(missing_ok=True)
+    tmp = folder / "logo.hd.png"
+    if _save(METAHUB % ("logo", imdb), tmp):
+        ok, dark = check_logo(tmp)
+        if ok:
+            tmp.replace(folder / "logo.png"); film["logo"], film["logo_dark"] = True, dark
+    tmp.unlink(missing_ok=True)
+    return film
 
 
 # ------------------------------------------------------------------ TMDB (logo du titre, image de fond, jaquette fr)
@@ -372,6 +431,10 @@ def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
         if _save("https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(film["logo_file"])
                  + "?width=800", folder / "logo.png"):
             film["logo"], film["logo_dark"] = check_logo(folder / "logo.png")
+    try:
+        film = metahub_enrich(film, folder)
+    except Exception:   # pas d'internet… : la fiche Wikipédia reste
+        pass
     if tmdb_key:
         try:
             film = tmdb_enrich(tmdb_key, film, folder)
