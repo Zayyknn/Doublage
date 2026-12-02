@@ -666,7 +666,6 @@ body:has(#v-dub.on) .wallpaper, body:has(#v-dub.on) .aurora, body:has(#v-lib.on)
 .lib-film:hover .pp { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.5); }
 .lib-film b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-film small { color: var(--muted); font-size: 12.5px; }
-.lib-old-title { font-size: 18px; margin: 10px 4px 12px; }
 
 /* logos et images de fond TMDB */
 .nf-bgi { position: absolute; inset: 0 0 3px 0; width: 100%; height: calc(100% - 3px); object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .8s; display: block; }
@@ -729,7 +728,6 @@ details.adv[open] summary { margin-bottom: 10px; }
 .set-row small { display: block; margin-top: 3px; color: rgba(255,255,255,.55); font-size: 13.5px; }
 .set-row > div { flex: 1; min-width: 0; }
 .set-row .btn { flex: none; width: auto; min-width: 160px; }
-#voices-box { margin-bottom: 14px; }
 .set-state { margin: 14px 0 0; color: rgba(255,255,255,.7); font-size: 14px; }
 details.set-block summary { margin: 0; }
 /* vignettes du fond de l'accueil */
@@ -893,3 +891,9 @@ input, select, textarea { font-family: var(--font); }
   font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: -.02em; color: var(--ivory); position: relative; }
 .pp .ph::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 16px; height: 4px; border-radius: 3px; background: var(--bande); }
 .pp:has(.ph) { position: relative; } .pp .ph { position: absolute !important; inset: 0; display: grid !important; place-items: center; padding: 18px 16px 30px; text-align: center; width: auto !important; height: auto !important; }
+.wiz-lockup { font-size: 64px; margin: 6px 0 4px; }
+/* assistant de départ aux couleurs de la DA */
+.wiz-dots i.on { background: var(--sync); box-shadow: 0 0 10px rgba(255, 59, 47, .5); }
+.choice .ic { background: rgba(255, 59, 47, .14) !important; }
+.choice.on { background: rgba(255, 59, 47, .1); }
+.wizard .wiz-card, .wiz-card { background: rgba(22, 20, 18, .96); border-color: var(--line); }

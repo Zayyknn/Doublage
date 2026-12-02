@@ -181,9 +181,9 @@ def main() -> None:
     print("  Setup complete")
     print("=" * 60)
     if target in (LOCAL_VENV, SHARED_VENV):
-        print("  Start with: uv run start.py")
+        print("  Start with: uv run start.py --web")
     else:
-        print(f"  Start with: {python_exe} -m streamlit run st.py")
+        print(f"  Start with: {python_exe} web.py")
 
 
 if __name__ == "__main__":

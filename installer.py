@@ -3,7 +3,7 @@
 This script is intentionally split from setup_env.py:
 - setup_env.py creates/selects the venv.
 - installer.py installs packages inside the selected venv.
-- OneKeyStart.bat installs on first run, then uses ``--quick-check`` before launch.
+- start.py installs on first run, then uses ``--quick-check`` before launch.
 
 The installer is stage-based and safe to rerun. Network-sensitive optional
 packages (Demucs, spaCy model downloads) warn instead of breaking the whole
@@ -368,16 +368,6 @@ def install_base_requirements(force: bool = False, upgrade: bool = False) -> Non
     pip_install(read_base_requirements(), retries=3, extra_args=["--upgrade"])
 
 
-def install_spacy(force: bool = False) -> None:
-    print("\n[5/6] Install spaCy")
-    if not force and package_ok("spacy", "3.8."):
-        print(f"  spacy {package_version('spacy')} already installed.")
-        return
-    # Keep this flexible. Exact spaCy patch releases can disappear for a Python
-    # minor version, which made plain `pip install -r requirements.txt` brittle.
-    pip_install(["spacy>=3.8.7,<3.9"], retries=3)
-
-
 def install_demucs(force: bool = False, require: bool = False) -> None:
     print("\n[6/6] Install Demucs (optional)")
     from packaging.version import Version
@@ -506,13 +496,10 @@ def health_check(quiet: bool = False, require_demucs: bool = False, check_state:
         elif not state.get("requirements_hash"):
             errors.append("install state file is missing; rerun installer.py once to enable change detection")
     required = {
-        "streamlit": None,
-        "openai": None,
         "pandas": None,
         "torch": torch_version,
         "torchaudio": torch_version,
         "torchvision": vision_version,
-        "spacy": "3.8.",
         qwen_asr_package(): None,
     }
     for package, prefix in required.items():
@@ -563,7 +550,7 @@ def health_check(quiet: bool = False, require_demucs: bool = False, check_state:
             errors.append(f"WhisperX audio runtime check failed: {exc}")
     if not quiet:
         print("\nEnvironment check")
-        for package in ["streamlit", "torch", "torchaudio", "spacy", qwen_asr_package(), "demucs"]:
+        for package in ["torch", "torchaudio", qwen_asr_package(), "demucs"]:
             print(f"  {package}: {package_version(package) or 'missing'}")
         # WhisperX is not part of this install. Mention it only when a manual install is present.
         if package_version("whisperx"):
@@ -616,12 +603,6 @@ def print_asr_summary() -> None:
 
 
 
-def launch_streamlit() -> int:
-    env = os.environ.copy()
-    env["PYTHONWARNINGS"] = "ignore"
-    return subprocess.run([sys.executable, "-m", "streamlit", "run", "st.py"], cwd=ROOT, env=env).returncode
-
-
 def install_all(args: argparse.Namespace) -> int:
     if sys.version_info[:2] != (3, 12):
         print("ERROR: VideoLingo uses Python 3.12. Run setup_env.py first.")
@@ -637,7 +618,6 @@ def install_all(args: argparse.Namespace) -> int:
     maybe_configure_mirror(args.auto_mirror)
     install_torch(force=args.force, backend=args.torch_backend)
     install_base_requirements(force=args.force, upgrade=args.upgrade)
-    install_spacy(force=args.force)
     if not args.skip_demucs:
         install_demucs(force=args.force or args.upgrade, require=args.require_demucs)
     install_project_metadata()
@@ -649,9 +629,7 @@ def install_all(args: argparse.Namespace) -> int:
         return 1
     save_state()
     print_asr_summary()
-    if args.launch:
-        return launch_streamlit()
-    print("\nInstall complete. Start with OneKeyStart.bat or: uv run start.py")
+    print("\nInstall complete. Start with: uv run start.py --web")
     return 0
 
 
