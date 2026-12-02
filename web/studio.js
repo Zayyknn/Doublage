@@ -1364,31 +1364,42 @@
   const nfPlayers = (p) => p.players || Math.min(Math.max(p.speakers || 1, 1), 5);
   const persTitle = (n) => n >= 5 ? "5 personnes et +" : `${n} personne${n > 1 ? "s" : ""}`;
   let nfAll = [];
-  function persSvg(n, wide) {   // jaquette dessinée (ou bannière large) : chiffre, silhouettes colorées, la bande
-    // bannière au format de la fiche (16:7), jaquette en 2:3
-    const W = wide ? 1600 : 600, H = wide ? 700 : 900, c = PERS_COL[n - 1], id = `p${n}${wide ? "w" : ""}`;
-    const k = Math.min(n, 5), s = wide ? [0, 230, 200, 175, 150, 130][k] : [0, 165, 140, 118, 100, 86][k];
-    const gap = s * 0.98, x0 = W / 2 - ((k - 1) * gap) / 2, base = wide ? H - 70 : 860;
-    let figs = "";
-    for (let i = 0; i < k; i++) {
-      const cx = x0 + i * gap, col = PERS_COL[(n - 1 + i) % 5], up = (i % 2 ? 0 : s * 0.12);
-      const b = base - up;
-      figs += `<g><path d="M${cx - s * .62} ${b} C${cx - s * .62} ${b - s * .78} ${cx - s * .3} ${b - s * .92} ${cx} ${b - s * .92}
-        C${cx + s * .3} ${b - s * .92} ${cx + s * .62} ${b - s * .78} ${cx + s * .62} ${b} Z" fill="${col}" stroke="#0e0c0b" stroke-width="8"/>
-        <circle cx="${cx}" cy="${b - s * 1.25}" r="${s * .3}" fill="${col}" stroke="#0e0c0b" stroke-width="8"/></g>`;
-    }
-    const num = n >= 5 ? "5+" : String(n);
-    const lanes = (wide ? [0.2, 0.42, 0.64] : [0.44, 0.6, 0.76]).map((y, i) => `<rect y="${H * y}" width="${W}" height="${H * 0.11}" fill="#f6efe3" fill-opacity="${i === 1 ? .025 : .045}"/>`).join("");
-    const bande = PERS_COL.map((col, i) => `<rect x="${(wide ? 80 : 48) + i * (wide ? 64 : 40)}" y="${H - (wide ? 70 : 64)}" width="${wide ? 56 : 34}" height="10" rx="5" fill="${col}"/>`).join("");
-    const text = wide ? ""   // la fiche affiche déjà le titre : la bannière garde seulement les silhouettes
-      : `<text x="40" y="290" font-family="Bricolage Grotesque" font-weight="800" font-size="300" fill="#f6efe3" letter-spacing="-12">${num}</text>
-         <text x="50" y="352" font-family="Figtree" font-weight="700" font-size="34" fill="#f6efe3" fill-opacity=".75" letter-spacing="10">${n > 1 ? "PERSONNES" : "PERSONNE"}</text>`;
-    return `<svg class="pers-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-      <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#231e1b"/><stop offset="1" stop-color="#0e0c0b"/></linearGradient>
-        <radialGradient id="${id}h" cx=".3" cy=".08" r=".85"><stop offset="0" stop-color="${c}" stop-opacity=".42"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs>
-      <rect width="${W}" height="${H}" fill="url(#${id}g)"/><rect width="${W}" height="${H}" fill="url(#${id}h)"/>${lanes}
-      <rect x="${x0 - s * 0.95}" y="${wide ? H * 0.08 : H * 0.42}" width="${wide ? 8 : 6}" height="${wide ? H * 0.92 : H * 0.5}" rx="3" fill="#ff3b2f" opacity=".9"/>
-      ${figs}${text}${bande}</svg>`;
+  // Affiche de film : un panneau d'image par personne (images HD des scènes : celles de la catégorie d'abord),
+  // étalonnées dans la couleur du nombre, grand titre, accroche, « Studio Rythmo présente » et bloc de crédits.
+  const PERS_TXT = [null,
+    { t: "En solo", tag: "Une scène. Une voix. La tienne." },
+    { t: "À deux", tag: "Chacun sa réplique." },
+    { t: "À trois", tag: "Trois voix. Une seule bande." },
+    { t: "À quatre", tag: "La bande est au complet." },
+    { t: "La troupe", tag: "Tout le monde au micro." }];
+  // image d'une scène pour l'affiche : la grande image du film si elle n'a pas déjà son titre écrit dessus,
+  // sinon une image nette de la scène ; rang = ordre de préférence (les vidéos sans film en dernier)
+  const persArt = (p) => p.film && p.film.backdrop && !p.film.title_in_art
+    ? { url: sceneFile(p, "backdrop.jpg") + "?v=" + (p.film.v || ""), rang: 0 }
+    : { url: `/api/studio/${encodeURIComponent(p.id)}/still`, rang: p.film ? 1 : 2 };
+  function persPool(n) {   // une image par film : la catégorie d'abord, puis les autres, les meilleures images en tête
+    const seen = new Set(), out = [];
+    [...nfAll.filter((p) => nfPlayers(p) === n), ...nfAll.filter((p) => nfPlayers(p) !== n)].forEach((p, i) => {
+      const k = p.film ? p.film.wiki : p.id;
+      if (!seen.has(k)) { seen.add(k); out.push({ ...persArt(p), i }); }
+    });
+    const best = out.filter((a) => a.rang < 2);
+    return (best.length ? best : out).sort((a, b) => a.rang - b.rang || a.i - b.i).map((a) => a.url);
+  }
+  function persPoster(n, wide) {
+    const pool = persPool(n), k = Math.min(n, 5), txt = PERS_TXT[Math.min(n, 5)];
+    const panels = Array.from({ length: k }, (_, i) => {
+      const url = pool.length ? pool[(i + n) % pool.length] : "";
+      const pos = [50, 22, 78, 35, 65][(i + n) % 5];   // la même image, cadrée ailleurs, si la bibliothèque est petite
+      return `<i style="${url ? `background-image:url('${url}');` : ""}background-position:${pos}% 30%"></i>`;
+    }).join("");
+    const billing = "STUDIO RYTHMO PRÉSENTE UNE PRODUCTION @RAPHICOLLAS · UNE SCÈNE À JOUER " + (n > 1 ? `À ${k >= 5 ? "CINQ ET PLUS" : ["", "", "DEUX", "TROIS", "QUATRE"][k]}` : "EN SOLO")
+      + " · BANDE RYTHMO DE COULEUR · SÉPARATION DES VOIX · VOTRE VOIX DANS LE RÔLE PRINCIPAL";
+    return `<div class="pers-svg mp mp-${k}${wide ? " mp-wide" : ""}" style="--mp:${PERS_COL[k - 1]}">
+      <div class="mp-panels">${panels}</div><div class="mp-grade"></div>
+      <div class="mp-top">Studio Rythmo présente</div>
+      <div class="mp-title"><small>${persTitle(n)}</small><b>${txt.t}</b><em>${txt.tag}</em></div>
+      ${wide ? "" : `<div class="mp-bill"><span>${billing}</span><b>La bande défile · Prochainement dans ton salon</b></div>`}</div>`;
   }
   function nfPersGroup(n) {
     const scenes = nfAll.filter((p) => nfPlayers(p) === n);
@@ -1440,7 +1451,7 @@
     if (g.pers) {   // groupe « n personnes » : la bannière dessinée, pas d'image ni de vidéo de film
       const box = img.closest(".nf-sheet-top") || img.parentNode;
       video.pause(); video.classList.remove("on"); img.classList.remove("on");
-      box.querySelector(".pers-svg")?.remove(); box.insertAdjacentHTML("afterbegin", persSvg(g.pers, true));
+      box.querySelector(".pers-svg")?.remove(); box.insertAdjacentHTML("afterbegin", persPoster(g.pers, true));
       return;
     }
     (img.closest(".nf-sheet-top") || img.parentNode).querySelector(".pers-svg")?.remove();
@@ -1648,7 +1659,7 @@
     const persRow = `<section class="nf-row"><h3>Nombre de personnes</h3><div class="nf-scroll">${PERS.map((n) => {
       const c = nfAll.filter((p) => nfPlayers(p) === n).length;
       return `<button class="nf-film pers-film${c ? "" : " empty"}" data-pers-group="${n}" title="${persTitle(n)} · ${c} scène${c > 1 ? "s" : ""}">
-        <div class="pp">${persSvg(n)}</div><small class="pers-count">${c ? `${c} scène${c > 1 ? "s" : ""}` : "Aucune scène"}</small></button>`;
+        <div class="pp">${persPoster(n)}</div><small class="pers-count">${c ? `${c} scène${c > 1 ? "s" : ""}` : "Aucune scène"}</small></button>`;
     }).join("")}</div></section>`;
     $("#nf-rows").innerHTML = rows.map(([title, gs], r) => `<section class="nf-row"><h3>${esc(title)}</h3><div class="nf-scroll">${gs.map((g) => {
       const pp = nfPoster(g), k = nfGroups.indexOf(g);

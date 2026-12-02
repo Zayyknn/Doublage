@@ -913,3 +913,33 @@ input, select, textarea { font-family: var(--font); }
 .pers-tag button.on { color: #fff; background: var(--sync); border-color: var(--sync); box-shadow: 0 0 12px rgba(255, 59, 47, .45); }
 .pers-tag button.on.auto { background: transparent; color: var(--ivory); border: 1px dashed rgba(255, 59, 47, .7); box-shadow: none; }
 .pers-tag button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+
+/* ---- affiches « Nombre de personnes » façon film ---- */
+.mp { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: inline-size; background: #0e0c0b; isolation: isolate; text-align: center; }
+.mp-panels { position: absolute; inset: -4% -10%; display: flex; gap: 1.2cqw; transform: skewX(-6deg); }
+.mp-panels i { flex: 1; background: #1f1c19 center / cover no-repeat; filter: grayscale(1) contrast(1.25) brightness(.9); }
+.mp-panels i:only-child { transform: skewX(6deg) scale(1.08); }
+.mp-1 .mp-panels { inset: 0; transform: none; }
+/* étalonnage : la couleur du nombre en duotone, noir en bas pour le titre, vignette, grain */
+.mp-grade { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(14,12,11,.55) 0%, transparent 22%, transparent 42%, rgba(14,12,11,.88) 70%, #0e0c0b 100%),
+    radial-gradient(120% 90% at 50% 40%, transparent 50%, rgba(0,0,0,.65)); }
+.mp::before { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--mp); mix-blend-mode: color; opacity: .75; pointer-events: none; }
+.mp::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .12; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.mp-grade, .mp-top, .mp-title, .mp-bill { z-index: 2; }
+.mp-top { position: absolute; top: 5.5cqw; left: 0; right: 0; font: 700 3.4cqw/1 var(--font); letter-spacing: .5em; text-transform: uppercase; color: rgba(246,239,227,.82); padding-left: .5em; }
+.mp-title { position: absolute; left: 6cqw; right: 6cqw; bottom: 25cqw; display: flex; flex-direction: column; align-items: center; }
+.mp-title small { font: 700 3.6cqw/1 var(--font); letter-spacing: .38em; text-transform: uppercase; color: var(--mp); margin-bottom: 2.4cqw; padding-left: .38em; text-shadow: 0 0 2cqw rgba(0,0,0,.6); }
+.mp-title b { font: 800 17cqw/.86 var(--display); letter-spacing: -.035em; text-transform: uppercase; color: #f6efe3; text-shadow: 0 1.2cqw 5cqw rgba(0,0,0,.65); white-space: nowrap; }
+.mp-title em { font: 700 6.2cqw/1.05 var(--hand); font-style: normal; color: #f6efe3; opacity: .92; margin-top: 3cqw; transform: rotate(-2deg); }
+.mp-bill { position: absolute; left: 6cqw; right: 6cqw; bottom: 5cqw; display: flex; flex-direction: column; gap: 1.6cqw; align-items: center; }
+.mp-bill span { font: 600 2.15cqw/1.25 "Arial Narrow", "Roboto Condensed", var(--font); letter-spacing: .06em; color: rgba(246,239,227,.62); transform: scaleY(1.35); text-align: center; }
+.mp-bill b { font: 700 2.3cqw/1 var(--font); letter-spacing: .16em; white-space: nowrap; text-transform: uppercase; color: rgba(246,239,227,.85); padding-top: 1.6cqw; border-top: 1px solid rgba(246,239,227,.25); }
+/* bannière de la fiche */
+.mp-wide .mp-panels { inset: -6% -4%; gap: .6cqw; }
+.mp-wide .mp-top { top: 2.4cqw; font-size: 1.1cqw; }
+.mp-wide .mp-title { display: none; }
+.mp-wide .mp-grade { background: linear-gradient(180deg, rgba(14,12,11,.4), transparent 30%, transparent 55%, rgba(14,12,11,.9)), radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.55)); }
+.pers-film .pp { aspect-ratio: 2 / 3; }
