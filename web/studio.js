@@ -1372,22 +1372,40 @@
     { t: "À trois", tag: "Trois voix. Une seule bande." },
     { t: "À quatre", tag: "La bande est au complet." },
     { t: "La troupe", tag: "Tout le monde au micro." }];
-  // Visuels sans texte de films cultes, rangés selon le nombre de héros : [identifiant IMDb, cadrage horizontal %]
+  // Visuels sans texte de films cultes, rangés selon le nombre de héros. Pour chacun, la zone à garder visible
+  // (visage principal, trouvé par détection de visages) : [identifiant IMDb, x0, y0, x1, y1] en fractions de l'image.
   const CULT = [null,
-    [["tt7286456", 14], ["tt0075314", 28], ["tt0075148", 48], ["tt0103064", 52], ["tt0086250", 42], ["tt2911666", 50]],   // Joker, Taxi Driver, Rocky, Terminator 2, Scarface, John Wick
-    [["tt0110912", 40], ["tt0119654", 50], ["tt1675434", 22], ["tt0088763", 58], ["tt0112442", 72], ["tt0120812", 60], ["tt0103074", 36]],   // Pulp Fiction, MIB, Intouchables, Retour vers le futur, Bad Boys, Rush Hour, Thelma & Louise
-    [["tt0060196", 50], ["tt0133093", 52], ["tt0241527", 56], ["tt1119646", 10]],   // Le Bon la Brute le Truand, Matrix, Harry Potter, Very Bad Trip
-    [["tt0087332", 50], ["tt0076759", 45], ["tt0100758", 55], ["tt0092005", 58], ["tt0032138", 50]],   // SOS Fantômes, Star Wars, Tortues Ninja, Stand by Me, Magicien d'Oz
-    [["tt0848228", 50], ["tt0105236", 56], ["tt0240772", 62], ["tt0089218", 56], ["tt0120737", 46], ["tt0250223", 50]]];  // Avengers, Reservoir Dogs, Ocean's Eleven, Goonies, Seigneur des anneaux, Astérix
+    [["tt7286456", 0.0, 0.08, 0.34, 0.75], ["tt0075314", 0.09, 0.16, 0.41, 0.87], ["tt0075148", 0.28, 0, 0.81, 1], ["tt0103064", 0.44, 0.08, 0.68, 0.52], ["tt0086250", 0.36, 0.13, 0.61, 0.69], ["tt2911666", 0.43, 0.09, 0.51, 0.28]],   // Joker, Taxi Driver, Rocky, Terminator 2, Scarface, John Wick
+    [["tt0110912", 0.25, 0.15, 0.55, 0.81], ["tt0119654", 0.54, 0.02, 0.67, 0.31], ["tt1675434", 0.12, 0.17, 0.23, 0.43], ["tt0088763", 0.57, 0.08, 0.69, 0.34], ["tt0112442", 0.62, 0.03, 0.72, 0.24], ["tt0120812", 0.62, 0.22, 0.8, 0.55], ["tt0103074", 0.05, 0.06, 0.55, 1]],   // Pulp Fiction, MIB, Intouchables, Retour vers le futur, Bad Boys, Rush Hour, Thelma & Louise
+    [["tt0060196", 0.64, 0.27, 0.77, 0.56], ["tt0133093", 0.47, 0.05, 0.62, 0.37], ["tt0241527", 0.44, 0.11, 0.67, 0.62], ["tt1119646", 0, 0, 0.34, 0.87]],   // Le Bon la Brute le Truand, Matrix, Harry Potter, Very Bad Trip
+    [["tt0087332", 0.36, 0.12, 0.66, 0.62], ["tt0076759", 0.41, 0.27, 0.56, 0.61], ["tt0100758", 0.38, 0.66, 0.62, 0.95], ["tt0092005", 0.28, 0.35, 0.6, 1], ["tt0032138", 0.4, 0.08, 0.62, 0.55]],   // SOS Fantômes, Star Wars, Tortues Ninja, Stand by Me, Magicien d'Oz
+    [["tt0848228", 0.4, 0.3, 0.62, 0.78], ["tt0105236", 0.03, 0.16, 0.19, 0.51], ["tt0240772", 0.68, 0.03, 0.9, 0.52], ["tt0089218", 0.36, 0.12, 0.62, 0.62], ["tt0120737", 0.35, 0.3, 0.67, 1], ["tt0250223", 0.46, 0.29, 0.73, 0.9]],   // Avengers, Reservoir Dogs, Ocean's Eleven, Goonies, Seigneur des anneaux, Astérix
+  ];
   function persPool(n) {   // les visuels du nombre, dans un ordre qui change chaque jour
     const list = CULT[Math.min(n, 5)], day = Math.floor(Date.now() / 864e5);
     return list.map((_, i) => list[(i + day) % list.length]);
   }
+  // Style d'un panneau (pw × ph, en unités de l'affiche) : zoom pour que la zone tienne dans la largeur, sans
+  // descendre sous 62 % de la hauteur du panneau couverte, et zone placée vers le haut (au-dessus du titre).
+  function persFrame([, x0, y0, x1, y1], pw, ph) {
+    const AR = 9 / 16, bw = Math.max(x1 - x0, 0.05), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const cover = Math.max(pw, ph / AR);                       // largeur affichée pour couvrir tout le panneau
+    let D = Math.min(cover, (0.9 * pw) / bw);                  // la zone tient dans 90 % de la largeur
+    D = Math.max(D, (0.62 * ph) / AR, pw);                     // mais l'image couvre au moins le haut du panneau
+    const Hd = D * AR;
+    const ox = D > pw ? Math.min(0, Math.max(pw - D, pw / 2 - D * cx)) : 0;
+    const oy = Math.min(0, Math.max(Hd > ph ? ph - Hd : 0.55 * ph - Hd, 0.3 * ph - Hd * cy));
+    const px = D > pw + 0.5 ? (ox / (pw - D)) * 100 : 50;
+    const py = Math.abs(ph - Hd) > 0.5 ? (oy / (ph - Hd)) * 100 : 0;
+    return `background-size:${((D / pw) * 100).toFixed(1)}% auto;background-position:${px.toFixed(1)}% ${py.toFixed(1)}%`;
+  }
   function persPoster(n, wide) {
     const pool = persPool(n), k = Math.min(n, 5), txt = PERS_TXT[Math.min(n, 5)];
     const panels = Array.from({ length: k }, (_, i) => {
-      const [imdb, x] = pool[i % pool.length];
-      return `<i style="background-image:url('/api/studio/cult/${imdb}');background-position:${x}% 30%"></i>`;
+      const art = pool[i % pool.length];
+      // panneaux de l'affiche (600 × 900, zone élargie à 720 × 972) ou de la bannière (1600 × 700 → 1728 × 784)
+      const W = wide ? 1728 : 720, H = wide ? 784 : 972, gap = wide ? 9.6 : 7.2, pw = (W - gap * (k - 1)) / k;
+      return `<i style="background-image:url('/api/studio/cult/${art[0]}');${persFrame(art, pw, H)}"></i>`;
     }).join("");
     const billing = "STUDIO RYTHMO PRÉSENTE UNE PRODUCTION @RAPHICOLLAS · UNE SCÈNE À JOUER " + (n > 1 ? `À ${k >= 5 ? "CINQ ET PLUS" : ["", "", "DEUX", "TROIS", "QUATRE"][k]}` : "EN SOLO")
       + " · BANDE RYTHMO DE COULEUR · SÉPARATION DES VOIX · VOTRE VOIX DANS LE RÔLE PRINCIPAL";
