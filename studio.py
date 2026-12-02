@@ -187,6 +187,7 @@ def projects():
                               "duration": meta.get("duration"), "speakers": len(meta.get("speakers", [])) or 1,
                               "finals": _finals(path), "clips": len(read(path, "clips.json", [])),
                               "film": meta.get("film"),
+                              "players": meta.get("players"),   # nombre de personnes pour jouer la scène (tag), sinon None
                               # dans la Bibliothèque (et Jouer) seulement une fois validée dans Préparer ;
                               # les vidéos d'avant ce réglage y restent si elles sont prêtes
                               "published": bool(meta.get("published", (path / "ambiance.mp4").exists())),
@@ -308,6 +309,22 @@ def film_set(project_id: str, data: dict = Body(...)):
         return {"film": _set_film(path, (data.get("wiki") or "").strip() or None, manual=True)}
     except Exception as exc:
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
+
+
+@router.post("/{project_id}/players")
+def set_players(project_id: str, data: dict = Body(...)):
+    """Tag « nombre de personnes » de la scène (1 à 5, 5 = cinq et plus) ; 0 ou rien = retiré (on reprend le nombre de
+    personnages détectés)."""
+    path = project(project_id)
+    n = int(data.get("n") or 0)
+    with lock:
+        meta = read(path, "meta.json", {})
+        if 1 <= n <= 5:
+            meta["players"] = n
+        else:
+            meta.pop("players", None)
+        write(path, "meta.json", meta)
+    return {"players": meta.get("players")}
 
 
 @router.post("/{project_id}/film/title-in-art")

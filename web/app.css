@@ -897,3 +897,19 @@ input, select, textarea { font-family: var(--font); }
 .choice .ic { background: rgba(255, 59, 47, .14) !important; }
 .choice.on { background: rgba(255, 59, 47, .1); }
 .wizard .wiz-card, .wiz-card { background: rgba(22, 20, 18, .96); border-color: var(--line); }
+
+/* ---- catégorie « Nombre de personnes » : jaquettes dessinées, tag sur les scènes ---- */
+.pp .pers-svg { display: block; width: 100%; height: 100%; }
+.nf-sheet-top > .pers-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.pers-film { position: relative; }
+.pers-film .pers-count { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); text-align: left; }
+.pers-film.empty .pp { opacity: .45; filter: saturate(.5); }
+.pers-film.empty:hover .pp { opacity: .6; }
+.pers-tag { display: flex; align-items: center; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.pers-tag span { font-size: 13px; margin-right: 4px; opacity: .8; }
+.pers-tag button { all: unset; cursor: pointer; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 8px; text-align: center;
+  font: 700 13px/26px var(--font); color: var(--muted); background: var(--ink-3); border: 1px solid var(--line); transition: .15s; }
+.pers-tag button:hover { color: var(--ivory); border-color: var(--line-strong); }
+.pers-tag button.on { color: #fff; background: var(--sync); border-color: var(--sync); box-shadow: 0 0 12px rgba(255, 59, 47, .45); }
+.pers-tag button.on.auto { background: transparent; color: var(--ivory); border: 1px dashed rgba(255, 59, 47, .7); box-shadow: none; }
+.pers-tag button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }

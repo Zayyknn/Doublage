@@ -1358,6 +1358,44 @@
   const sceneFile = (p, name) => `/api/studio/${encodeURIComponent(p.id)}/file/${name}`;
   const nfName = (g) => g.film ? g.film.title : (g.scenes.length > 1 ? "Autres scènes" : g.scenes[0].title);
   const nfPoster = (g) => { const p = g.scenes.find((x) => x.film && x.film.poster); return p ? sceneFile(p, "poster.jpg") : ""; };
+  // ---- catégorie « Nombre de personnes » : le tag de la scène, sinon le nombre de personnages détectés
+  const PERS = [1, 2, 3, 4, 5];
+  const PERS_COL = ["#3fa9ff", "#ff7a35", "#3ddc84", "#ffd23f", "#c77dff"];
+  const nfPlayers = (p) => p.players || Math.min(Math.max(p.speakers || 1, 1), 5);
+  const persTitle = (n) => n >= 5 ? "5 personnes et +" : `${n} personne${n > 1 ? "s" : ""}`;
+  let nfAll = [];
+  function persSvg(n, wide) {   // jaquette dessinée (ou bannière large) : chiffre, silhouettes colorées, la bande
+    // bannière au format de la fiche (16:7), jaquette en 2:3
+    const W = wide ? 1600 : 600, H = wide ? 700 : 900, c = PERS_COL[n - 1], id = `p${n}${wide ? "w" : ""}`;
+    const k = Math.min(n, 5), s = wide ? [0, 230, 200, 175, 150, 130][k] : [0, 165, 140, 118, 100, 86][k];
+    const gap = s * 0.98, x0 = W / 2 - ((k - 1) * gap) / 2, base = wide ? H - 70 : 860;
+    let figs = "";
+    for (let i = 0; i < k; i++) {
+      const cx = x0 + i * gap, col = PERS_COL[(n - 1 + i) % 5], up = (i % 2 ? 0 : s * 0.12);
+      const b = base - up;
+      figs += `<g><path d="M${cx - s * .62} ${b} C${cx - s * .62} ${b - s * .78} ${cx - s * .3} ${b - s * .92} ${cx} ${b - s * .92}
+        C${cx + s * .3} ${b - s * .92} ${cx + s * .62} ${b - s * .78} ${cx + s * .62} ${b} Z" fill="${col}" stroke="#0e0c0b" stroke-width="8"/>
+        <circle cx="${cx}" cy="${b - s * 1.25}" r="${s * .3}" fill="${col}" stroke="#0e0c0b" stroke-width="8"/></g>`;
+    }
+    const num = n >= 5 ? "5+" : String(n);
+    const lanes = (wide ? [0.2, 0.42, 0.64] : [0.44, 0.6, 0.76]).map((y, i) => `<rect y="${H * y}" width="${W}" height="${H * 0.11}" fill="#f6efe3" fill-opacity="${i === 1 ? .025 : .045}"/>`).join("");
+    const bande = PERS_COL.map((col, i) => `<rect x="${(wide ? 80 : 48) + i * (wide ? 64 : 40)}" y="${H - (wide ? 70 : 64)}" width="${wide ? 56 : 34}" height="10" rx="5" fill="${col}"/>`).join("");
+    const text = wide ? ""   // la fiche affiche déjà le titre : la bannière garde seulement les silhouettes
+      : `<text x="40" y="290" font-family="Bricolage Grotesque" font-weight="800" font-size="300" fill="#f6efe3" letter-spacing="-12">${num}</text>
+         <text x="50" y="352" font-family="Figtree" font-weight="700" font-size="34" fill="#f6efe3" fill-opacity=".75" letter-spacing="10">${n > 1 ? "PERSONNES" : "PERSONNE"}</text>`;
+    return `<svg class="pers-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#231e1b"/><stop offset="1" stop-color="#0e0c0b"/></linearGradient>
+        <radialGradient id="${id}h" cx=".3" cy=".08" r=".85"><stop offset="0" stop-color="${c}" stop-opacity=".42"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${W}" height="${H}" fill="url(#${id}g)"/><rect width="${W}" height="${H}" fill="url(#${id}h)"/>${lanes}
+      <rect x="${x0 - s * 0.95}" y="${wide ? H * 0.08 : H * 0.42}" width="${wide ? 8 : 6}" height="${wide ? H * 0.92 : H * 0.5}" rx="3" fill="#ff3b2f" opacity=".9"/>
+      ${figs}${text}${bande}</svg>`;
+  }
+  function nfPersGroup(n) {
+    const scenes = nfAll.filter((p) => nfPlayers(p) === n);
+    return { key: `pers-${n}`, pers: n, scenes,
+      film: { title: persTitle(n), genres: [], synopsis: n === 1 ? "Les scènes à jouer seul : un seul personnage, toute la bande pour toi."
+        : `Les scènes à jouer à ${n >= 5 ? "5 et plus" : n} : chacun son personnage, chacun sa couleur sur la bande.` } };
+  }
   const nfAbout = (g) => g.film && g.film.about ? g.film.about.replace(/,?\s*sorti(e)? en \d{4}/, "").trim() : "";
   // Extrait de 10 s de la scène, muet : au tiers de la scène (20 s au plus). onEnd : appelé à la fin de l'extrait
   // (accueil : on passe au film suivant) ; sans onEnd (fiche), l'extrait tourne en boucle.
@@ -1399,6 +1437,13 @@
   const FOND = "studio-fond-accueil";
   const nfMode = () => { try { return localStorage.getItem(FOND) || "image-video"; } catch { return "image-video"; } };
   function nfBackdrop(img, video, g, onDone) {
+    if (g.pers) {   // groupe « n personnes » : la bannière dessinée, pas d'image ni de vidéo de film
+      const box = img.closest(".nf-sheet-top") || img.parentNode;
+      video.pause(); video.classList.remove("on"); img.classList.remove("on");
+      box.querySelector(".pers-svg")?.remove(); box.insertAdjacentHTML("afterbegin", persSvg(g.pers, true));
+      return;
+    }
+    (img.closest(".nf-sheet-top") || img.parentNode).querySelector(".pers-svg")?.remove();
     const src = nfArt(g, "backdrop.jpg") || nfStill(g), mode = nfMode();
     // titre déjà écrit dans l'image du film (réglé sur la fiche) : pas de logo par-dessus tant que l'image est là
     const box = img.closest(".nf-sheet-top") || $("#db-home"), artTitle = !!nfArt(g, "backdrop.jpg") && nfTitleInArt(g);
@@ -1438,7 +1483,7 @@
     if (nfGroups[nfHero] === g) nfShowHero(nfHero);
   }
   function nfLogo(img, title, g) {
-    const logo = nfArt(g, "logo.png");
+    const logo = g.pers ? "" : nfArt(g, "logo.png");
     const pf = g.scenes.find((x) => x.film && x.film.logo);
     img.classList.toggle("hidden", !logo); title.classList.toggle("as-logo", !!logo);
     img.classList.toggle("dark", !!(pf && pf.film.logo_dark));   // logo noir : affiché en blanc
@@ -1494,20 +1539,31 @@
     $("#nf-sheet-more").onclick = () => { syn.classList.toggle("open"); $("#nf-sheet-more").textContent = syn.classList.contains("open") ? "⌃ Afficher moins" : "⌄ Afficher plus"; };
     $("#nf-sheet-more").textContent = "⌄ Afficher plus";
     const ta = $("#nf-sheet-art");   // l'image du film porte déjà son titre : on masque le logo par-dessus
-    ta.classList.toggle("hidden", !nfArt(g, "backdrop.jpg") || !nfArt(g, "logo.png"));
+    ta.classList.toggle("hidden", !!g.pers || !nfArt(g, "backdrop.jpg") || !nfArt(g, "logo.png"));
     ta.textContent = nfTitleInArt(g) ? "🔤 Afficher le logo sur l'image" : "🔤 Le titre est déjà sur l'image : masquer le logo";
     ta.onclick = () => nfToggleTitleInArt(g);
     $("#nf-sheet-scenes").innerHTML = g.scenes.map((p, i) => `
       <div class="nf-sc" data-sc="${i}"><div class="th"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video><span>▶</span></div>
-        <div class="tx"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small></div>
+        <div class="tx"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small>
+          <div class="pers-tag" title="Nombre de personnes pour jouer la scène"><span>👥</span>${PERS.map((k) => `<button data-pers="${k}" class="${nfPlayers(p) === k ? "on" : ""}${p.players ? "" : " auto"}">${k >= 5 ? "5+" : k}</button>`).join("")}</div></div>
         <button class="btn go">▶ Jouer</button></div>`).join("");
+    $("#nf-sheet-scenes").querySelectorAll("[data-sc]").forEach((r) => r.querySelectorAll("[data-pers]").forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation();   // le tag ne lance pas la scène
+      const p = g.scenes[r.dataset.sc], n = Number(b.dataset.pers);
+      try { p.players = (await D.post(`/api/studio/${encodeURIComponent(p.id)}/players`, { n })).players; } catch (err) { D.toast(err.message); return; }
+      r.querySelectorAll("[data-pers]").forEach((x) => x.classList.toggle("on", Number(x.dataset.pers) === n));
+      r.querySelectorAll("[data-pers]").forEach((x) => x.classList.remove("auto"));
+      D.toast(`Scène rangée dans « ${persTitle(n)} »`, 2200);
+      nfPersDirty = true;
+    })));
     $("#nf-sheet-scenes").querySelectorAll("[data-sc]").forEach((r) => (r.onclick = () => {
       nfClose();
       if (!document.querySelector("#v-dub.on")) document.querySelector('nav.tabs [data-view="v-dub"]').click();
       open(g.scenes[r.dataset.sc].id, { client: true });
     }));
   }
-  function nfClose() { $("#nf-modal").classList.add("hidden"); $("#nf-sheet-v").pause(); document.documentElement.classList.remove("nf-lock"); }
+  let nfPersDirty = false;
+  function nfClose() { if (nfPersDirty) { nfPersDirty = false; setTimeout(loadScenes, 0); } $("#nf-modal").classList.add("hidden"); $("#nf-sheet-v").pause(); document.documentElement.classList.remove("nf-lock"); }
   document.body.appendChild($("#nf-modal"));   // la fiche s'ouvre aussi depuis la Bibliothèque
   $("#nf-close").onclick = nfClose;
   $("#nf-modal").addEventListener("click", (e) => { if (e.target.id === "nf-modal") nfClose(); });
@@ -1564,6 +1620,7 @@
   async function loadScenes() {
     let list = [];
     try { list = (await D.api("/api/studio")).filter((p) => p.published); } catch (e) { return; }
+    nfAll = list;
     const groups = new Map();
     list.forEach((p) => {
       const key = p.film ? p.film.wiki : "__autres";
@@ -1588,13 +1645,23 @@
     const ORDER = ["Marvel", "DC", "Disney", "Super-héros", "Animation", "Comédie", "Action", "Aventure", "Science-fiction", "Horreur", "Drame", "Famille", "Films français"];
     ORDER.forEach((c) => { const inCat = films.filter((g) => (g.film.cats || []).includes(c)); if (inCat.length) rows.push([c, inCat]); });
     const others = nfGroups.find((g) => g.key === "__autres");
+    const persRow = `<section class="nf-row"><h3>Nombre de personnes</h3><div class="nf-scroll">${PERS.map((n) => {
+      const c = nfAll.filter((p) => nfPlayers(p) === n).length;
+      return `<button class="nf-film pers-film${c ? "" : " empty"}" data-pers-group="${n}" title="${persTitle(n)} · ${c} scène${c > 1 ? "s" : ""}">
+        <div class="pp">${persSvg(n)}</div><small class="pers-count">${c ? `${c} scène${c > 1 ? "s" : ""}` : "Aucune scène"}</small></button>`;
+    }).join("")}</div></section>`;
     $("#nf-rows").innerHTML = rows.map(([title, gs], r) => `<section class="nf-row"><h3>${esc(title)}</h3><div class="nf-scroll">${gs.map((g) => {
       const pp = nfPoster(g), k = nfGroups.indexOf(g);
       return `<button class="nf-film" data-film="${k}" title="${esc(nfName(g))}"><div class="pp">${pp ? `<img src="${pp}" alt="${esc(nfName(g))}" loading="lazy">` : `<span class="ph">${esc(nfName(g))}</span>`}</div></button>`;
-    }).join("")}</div></section>`).join("") + (others ? `<section class="nf-row"><h3>Autres scènes</h3><div class="nf-scroll">${others.scenes.map((p) => `
+    }).join("")}</div></section>${r === 0 ? persRow : ""}`).join("") + (rows.length ? "" : persRow) + (others ? `<section class="nf-row"><h3>Autres scènes</h3><div class="nf-scroll">${others.scenes.map((p) => `
       <button class="nf-wide" data-scene="${esc(p.id)}" title="Jouer : ${esc(p.title)}"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video>
         <b>${esc(p.title)}</b><small>${fmt(p.duration)}</small></button>`).join("")}</div></section>` : "");
     $("#nf-rows").querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => nfSheet(nfGroups[b.dataset.film])));
+    $("#nf-rows").querySelectorAll("[data-pers-group]").forEach((b) => (b.onclick = () => {
+      const g = nfPersGroup(Number(b.dataset.persGroup));
+      if (!g.scenes.length) return D.toast(`Aucune scène à ${persTitle(g.pers).toLowerCase()} pour l'instant : tague tes scènes dans leur fiche (👥).`, 4500);
+      nfSheet(g);
+    }));
     $("#nf-rows").querySelectorAll("[data-scene]").forEach((b) => (b.onclick = () => open(b.dataset.scene, { client: true })));
     renderLibFilms();
     // fiches pas encore cherchées : une à la fois (Wikipédia), puis on réaffiche
