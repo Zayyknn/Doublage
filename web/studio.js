@@ -1372,26 +1372,22 @@
     { t: "À trois", tag: "Trois voix. Une seule bande." },
     { t: "À quatre", tag: "La bande est au complet." },
     { t: "La troupe", tag: "Tout le monde au micro." }];
-  // image d'une scène pour l'affiche : la grande image du film si elle n'a pas déjà son titre écrit dessus,
-  // sinon une image nette de la scène ; rang = ordre de préférence (les vidéos sans film en dernier)
-  const persArt = (p) => p.film && p.film.backdrop && !p.film.title_in_art
-    ? { url: sceneFile(p, "backdrop.jpg") + "?v=" + (p.film.v || ""), rang: 0 }
-    : { url: `/api/studio/${encodeURIComponent(p.id)}/still`, rang: p.film ? 1 : 2 };
-  function persPool(n) {   // une image par film : la catégorie d'abord, puis les autres, les meilleures images en tête
-    const seen = new Set(), out = [];
-    [...nfAll.filter((p) => nfPlayers(p) === n), ...nfAll.filter((p) => nfPlayers(p) !== n)].forEach((p, i) => {
-      const k = p.film ? p.film.wiki : p.id;
-      if (!seen.has(k)) { seen.add(k); out.push({ ...persArt(p), i }); }
-    });
-    const best = out.filter((a) => a.rang < 2);
-    return (best.length ? best : out).sort((a, b) => a.rang - b.rang || a.i - b.i).map((a) => a.url);
+  // Affiches de films cultes, rangées selon le nombre de héros (identifiants IMDb, affiche via Metahub)
+  const CULT = [null,
+    ["tt7286456", "tt0075314", "tt0075148", "tt0103064", "tt0086250", "tt2911666"],              // Joker, Taxi Driver, Rocky, Terminator 2, Scarface, John Wick
+    ["tt0110912", "tt0119654", "tt1675434", "tt0088763", "tt0112442", "tt0120812", "tt0103074"], // Pulp Fiction, MIB, Intouchables, Retour vers le futur, Bad Boys, Rush Hour, Thelma & Louise
+    ["tt0060196", "tt0133093", "tt0241527", "tt1119646", "tt0114732"],                           // Le Bon la Brute le Truand, Matrix, Harry Potter, Very Bad Trip, Les Trois Frères
+    ["tt0087332", "tt0076759", "tt0100758", "tt0092005", "tt0032138"],                           // SOS Fantômes, Star Wars, Tortues Ninja, Stand by Me, Magicien d'Oz
+    ["tt0848228", "tt0105236", "tt0240772", "tt0089218", "tt0120737", "tt0250223"]];              // Avengers, Reservoir Dogs, Ocean's Eleven, Goonies, Seigneur des anneaux, Astérix
+  function persPool(n) {   // les affiches du nombre, dans un ordre qui change chaque jour
+    const list = CULT[Math.min(n, 5)], day = Math.floor(Date.now() / 864e5);
+    return list.map((_, i) => `/api/studio/cult/${list[(i + day) % list.length]}`);
   }
   function persPoster(n, wide) {
     const pool = persPool(n), k = Math.min(n, 5), txt = PERS_TXT[Math.min(n, 5)];
     const panels = Array.from({ length: k }, (_, i) => {
-      const url = pool.length ? pool[(i + n) % pool.length] : "";
-      const pos = [50, 22, 78, 35, 65][(i + n) % 5];   // la même image, cadrée ailleurs, si la bibliothèque est petite
-      return `<i style="${url ? `background-image:url('${url}');` : ""}background-position:${pos}% 30%"></i>`;
+      const url = pool[i % pool.length];
+      return `<i style="background-image:url('${url}')"></i>`;
     }).join("");
     const billing = "STUDIO RYTHMO PRÉSENTE UNE PRODUCTION @RAPHICOLLAS · UNE SCÈNE À JOUER " + (n > 1 ? `À ${k >= 5 ? "CINQ ET PLUS" : ["", "", "DEUX", "TROIS", "QUATRE"][k]}` : "EN SOLO")
       + " · BANDE RYTHMO DE COULEUR · SÉPARATION DES VOIX · VOTRE VOIX DANS LE RÔLE PRINCIPAL";

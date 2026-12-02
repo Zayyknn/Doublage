@@ -311,6 +311,19 @@ def film_set(project_id: str, data: dict = Body(...)):
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
 
 
+@router.get("/cult/{imdb}")
+def cult_poster(imdb: str):
+    """Affiche d'un film culte pour les jaquettes « Nombre de personnes » (catalogue public Metahub, gardée sur le PC)."""
+    if not re.fullmatch(r"tt\d{6,9}", imdb):
+        raise HTTPException(404, "Affiche inconnue")
+    cache = STUDIO.parent / "cache" / "cult"
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / f"{imdb}.jpg"
+    if not path.exists() and not films._save(films.METAHUB % ("poster", imdb), path):
+        raise HTTPException(404, "Affiche introuvable")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
+
+
 @router.post("/{project_id}/players")
 def set_players(project_id: str, data: dict = Body(...)):
     """Tag « nombre de personnes » de la scène (1 à 5, 5 = cinq et plus) ; 0 ou rien = retiré (on reprend le nombre de
