@@ -946,3 +946,22 @@ input, select, textarea { font-family: var(--font); }
 /* affiches cultes : on garde leurs couleurs, juste teintées par la couleur du nombre */
 .mp-panels i { filter: saturate(.8) contrast(1.08) brightness(.92); }
 .mp::before { opacity: .38; }
+
+/* Préparer : « Nombre de personnes pour jouer » bien lisible */
+.pub-pers { margin: 16px 0 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pub-pers > b { display: block; font: 700 15px/1.3 var(--display); color: var(--ivory); margin-bottom: 10px; }
+.pub-pers > small { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.pers-big { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pers-big button { all: unset; cursor: pointer; text-align: center; padding: 10px 4px 8px; border-radius: 12px; background: var(--ink-3);
+  border: 2px solid var(--line); transition: .15s; }
+.pers-big button b { display: block; font: 800 26px/1 var(--display); color: var(--ivory); }
+.pers-big button small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.pers-big button:hover { border-color: var(--line-strong); }
+.pers-big button.on { background: var(--sync); border-color: var(--sync); box-shadow: 0 0 16px rgba(255, 59, 47, .45); }
+.pers-big button.on small { color: rgba(255, 255, 255, .85); }
+.pers-big button.on.auto { background: transparent; border-style: dashed; border-color: rgba(255, 59, 47, .8); box-shadow: none; }
+.pers-big button.on.auto small { color: var(--muted); }
+.pers-big button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+/* Bibliothèque : supprimer une scène */
+.nf-sc .sc-del { margin-right: 8px; white-space: nowrap; }
+.nf-sc .sc-del.armed { background: var(--sync); color: #fff; border-color: var(--sync); }

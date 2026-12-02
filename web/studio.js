@@ -937,6 +937,7 @@
     if (none) none.onclick = () => chooseFilm(null);
   }
   // Dernière étape de Préparer : la scène n'apparaît dans la Bibliothèque (et dans Jouer) qu'une fois validée ici
+  const n2t = (n) => n >= 5 ? "5 personnes et +" : `${n} personne${n > 1 ? "s" : ""}`;
   function renderPublish() {
     const f = proj.film, on = !!proj.published;
     $("#st-publish").classList.toggle("done", on);
@@ -946,6 +947,17 @@
     $("#st-pub-hint").textContent = on ? (f ? "La scène est rangée avec ce film dans la Bibliothèque et dans Jouer." : "Elle est dans « Autres scènes » de la Bibliothèque et de Jouer.")
       : f ? "La scène sera rangée avec ce film, sa jaquette et son résumé." : "Elle sera rangée dans « Autres scènes ». Choisis le film pour avoir sa jaquette.";
     $("#st-pub-film").textContent = f ? "🎬 Changer de film" : "🎬 Choisir la jaquette du film";
+    const auto = Math.min(Math.max((proj.speakers || []).length || 1, 1), 5), cur = proj.players || auto;
+    $("#st-pub-pers").innerHTML = [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${cur === n ? "on" : ""}${proj.players ? "" : " auto"}">
+      <b>${n >= 5 ? "5+" : n}</b><small>${n === 1 ? "personne" : "personnes"}</small></button>`).join("");
+    $("#st-pub-pers-hint").textContent = proj.players ? `Rangée dans « ${n2t(proj.players)} » de Jouer.`
+      : `Pas encore choisi : rangée pour l'instant dans « ${n2t(auto)} » (nombre de personnages détectés). Touche le bon nombre.`;
+    $("#st-pub-pers").querySelectorAll("[data-n]").forEach((b) => (b.onclick = async () => {
+      const n = Number(b.dataset.n);
+      try { proj.players = (await D.post(`/api/studio/${encodeURIComponent(proj.id)}/players`, { n })).players; } catch (err) { D.toast(err.message); return; }
+      renderPublish();
+      D.toast(`Scène rangée dans « ${n2t(n)} »`, 2500);
+    }));
     $("#st-pub-go").textContent = on ? "Retirer de la Bibliothèque" : "✓ Créer la scène dans la Bibliothèque";
     $("#st-pub-go").className = on ? "btn ghost danger" : "btn primary";
   }
@@ -1550,7 +1562,7 @@
     document.querySelectorAll("[data-fond]").forEach((t) => (t.onclick = () => { nfSetFond(t.dataset.fond); window.setSaved && window.setSaved(); }));
     nfFondButton();
   }, 0);
-  function nfSheet(g) {         // la fiche du film, comme dans IPTVX
+  function nfSheet(g, opts = {}) {   // la fiche du film, comme dans IPTVX ; opts.manage : depuis la Bibliothèque (supprimer)
     const n = g.scenes.length, total = g.scenes.reduce((t, p) => t + (p.duration || 0), 0);
     nfBackdrop($("#nf-sheet-bgi"), $("#nf-sheet-v"), g);
     $("#nf-sheet-title").textContent = nfName(g);
@@ -1577,7 +1589,23 @@
       <div class="nf-sc" data-sc="${i}"><div class="th"><video muted playsinline preload="metadata" src="${sceneFile(p, "ambiance.mp4")}#t=4"></video><span>▶</span></div>
         <div class="tx"><b>${esc(p.title)}</b><small>${fmt(p.duration)} · ${p.speakers} personnage${p.speakers > 1 ? "s" : ""}${p.clips ? ` · ${p.clips} prise${p.clips > 1 ? "s" : ""}` : ""}</small>
           <div class="pers-tag" title="Nombre de personnes pour jouer la scène"><span>👥</span>${PERS.map((k) => `<button data-pers="${k}" class="${nfPlayers(p) === k ? "on" : ""}${p.players ? "" : " auto"}">${k >= 5 ? "5+" : k}</button>`).join("")}</div></div>
+        ${opts.manage ? `<button class="btn small ghost danger sc-del" data-del title="Supprimer la scène, ses prises et ses vidéos">🗑 Supprimer</button>` : ""}
         <button class="btn go">▶ Jouer</button></div>`).join("");
+    $("#nf-sheet-scenes").querySelectorAll("[data-del]").forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation();   // le bouton ne lance pas la scène
+      if (!b.classList.contains("armed")) {   // 1er clic : on arme, 2e clic : on supprime (pas de fenêtre de confirmation)
+        b.classList.add("armed"); b.textContent = "Confirmer ?";
+        clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("armed"); b.textContent = "🗑 Supprimer"; }, 3500);
+        return;
+      }
+      const row = b.closest("[data-sc]"), p = g.scenes[row.dataset.sc];
+      try { await D.api(`/api/studio/${encodeURIComponent(p.id)}`, { method: "DELETE" }); } catch (err) { D.toast(err.message); return; }
+      D.toast(`« ${p.title} » supprimée`, 3000);
+      nfPersDirty = true;
+      g.scenes = g.scenes.filter((x) => x !== p);
+      if (!g.scenes.length) { nfClose(); return; }
+      nfSheet(g, opts);
+    }));
     $("#nf-sheet-scenes").querySelectorAll("[data-sc]").forEach((r) => r.querySelectorAll("[data-pers]").forEach((b) => (b.onclick = async (e) => {
       e.stopPropagation();   // le tag ne lance pas la scène
       const p = g.scenes[r.dataset.sc], n = Number(b.dataset.pers);
@@ -1611,7 +1639,7 @@
       return `<button class="lib-film" data-film="${k}"><div class="pp">${pp ? `<img src="${pp}" alt="" loading="lazy">` : `<span class="ph">${esc(nfName(g))}</span>`}</div>
         <b>${esc(nfName(g))}</b><small>${[g.film && g.film.year, `${n} scène${n > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</small></button>`;
     }).join("");
-    box.querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => nfSheet(nfGroups[b.dataset.film])));
+    box.querySelectorAll("[data-film]").forEach((b) => (b.onclick = () => nfSheet(nfGroups[b.dataset.film], { manage: true })));
   }
   // Réglages : clé TMDB (logos, images de fond, jaquettes fr)
   async function tmdbField() {
@@ -1765,7 +1793,8 @@
   const FOLD = "studio-folded";
   let folded = (() => { try { return JSON.parse(localStorage.getItem(FOLD)) || null; } catch { return null; } })()
     || ["Micro et caméra", "Options de lecture", "Mixage"];
-  document.querySelectorAll("#st-editor .card:not(.stage)").forEach((card) => {
+  // la dernière étape (Bibliothèque, nombre de personnes) reste toujours ouverte : elle ne doit pas se cacher
+  document.querySelectorAll("#st-editor .card:not(.stage):not(#st-publish)").forEach((card) => {
     const h = card.querySelector(":scope > h2");
     if (!h) return;
     const key = h.textContent.trim();
