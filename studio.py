@@ -313,13 +313,14 @@ def film_set(project_id: str, data: dict = Body(...)):
 
 @router.get("/cult/{imdb}")
 def cult_poster(imdb: str):
-    """Affiche d'un film culte pour les jaquettes « Nombre de personnes » (catalogue public Metahub, gardée sur le PC)."""
+    """Visuel sans texte (full art 1920×1080) d'un film culte pour les jaquettes « Nombre de personnes »
+    (catalogue public Metahub, gardé sur le PC)."""
     if not re.fullmatch(r"tt\d{6,9}", imdb):
         raise HTTPException(404, "Affiche inconnue")
     cache = STUDIO.parent / "cache" / "cult"
     cache.mkdir(parents=True, exist_ok=True)
-    path = cache / f"{imdb}.jpg"
-    if not path.exists() and not films._save(films.METAHUB % ("poster", imdb), path):
+    path = cache / f"{imdb}-art.jpg"
+    if not path.exists() and not films._save(films.METAHUB % ("background", imdb), path):
         raise HTTPException(404, "Affiche introuvable")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
 

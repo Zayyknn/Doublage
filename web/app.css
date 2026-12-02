@@ -944,5 +944,5 @@ input, select, textarea { font-family: var(--font); }
 .mp-wide .mp-grade { background: linear-gradient(180deg, rgba(14,12,11,.4), transparent 30%, transparent 55%, rgba(14,12,11,.9)), radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.55)); }
 .pers-film .pp { aspect-ratio: 2 / 3; }
 /* affiches cultes : on garde leurs couleurs, juste teintées par la couleur du nombre */
-.mp-panels i { background-position: center 22%; filter: saturate(.75) contrast(1.08) brightness(.92); }
+.mp-panels i { filter: saturate(.8) contrast(1.08) brightness(.92); }
 .mp::before { opacity: .38; }

@@ -1372,22 +1372,22 @@
     { t: "À trois", tag: "Trois voix. Une seule bande." },
     { t: "À quatre", tag: "La bande est au complet." },
     { t: "La troupe", tag: "Tout le monde au micro." }];
-  // Affiches de films cultes, rangées selon le nombre de héros (identifiants IMDb, affiche via Metahub)
+  // Visuels sans texte de films cultes, rangés selon le nombre de héros : [identifiant IMDb, cadrage horizontal %]
   const CULT = [null,
-    ["tt7286456", "tt0075314", "tt0075148", "tt0103064", "tt0086250", "tt2911666"],              // Joker, Taxi Driver, Rocky, Terminator 2, Scarface, John Wick
-    ["tt0110912", "tt0119654", "tt1675434", "tt0088763", "tt0112442", "tt0120812", "tt0103074"], // Pulp Fiction, MIB, Intouchables, Retour vers le futur, Bad Boys, Rush Hour, Thelma & Louise
-    ["tt0060196", "tt0133093", "tt0241527", "tt1119646", "tt0114732"],                           // Le Bon la Brute le Truand, Matrix, Harry Potter, Very Bad Trip, Les Trois Frères
-    ["tt0087332", "tt0076759", "tt0100758", "tt0092005", "tt0032138"],                           // SOS Fantômes, Star Wars, Tortues Ninja, Stand by Me, Magicien d'Oz
-    ["tt0848228", "tt0105236", "tt0240772", "tt0089218", "tt0120737", "tt0250223"]];              // Avengers, Reservoir Dogs, Ocean's Eleven, Goonies, Seigneur des anneaux, Astérix
-  function persPool(n) {   // les affiches du nombre, dans un ordre qui change chaque jour
+    [["tt7286456", 14], ["tt0075314", 28], ["tt0075148", 48], ["tt0103064", 52], ["tt0086250", 42], ["tt2911666", 50]],   // Joker, Taxi Driver, Rocky, Terminator 2, Scarface, John Wick
+    [["tt0110912", 40], ["tt0119654", 50], ["tt1675434", 22], ["tt0088763", 58], ["tt0112442", 72], ["tt0120812", 60], ["tt0103074", 36]],   // Pulp Fiction, MIB, Intouchables, Retour vers le futur, Bad Boys, Rush Hour, Thelma & Louise
+    [["tt0060196", 50], ["tt0133093", 52], ["tt0241527", 56], ["tt1119646", 10]],   // Le Bon la Brute le Truand, Matrix, Harry Potter, Very Bad Trip
+    [["tt0087332", 50], ["tt0076759", 45], ["tt0100758", 55], ["tt0092005", 58], ["tt0032138", 50]],   // SOS Fantômes, Star Wars, Tortues Ninja, Stand by Me, Magicien d'Oz
+    [["tt0848228", 50], ["tt0105236", 56], ["tt0240772", 62], ["tt0089218", 56], ["tt0120737", 46], ["tt0250223", 50]]];  // Avengers, Reservoir Dogs, Ocean's Eleven, Goonies, Seigneur des anneaux, Astérix
+  function persPool(n) {   // les visuels du nombre, dans un ordre qui change chaque jour
     const list = CULT[Math.min(n, 5)], day = Math.floor(Date.now() / 864e5);
-    return list.map((_, i) => `/api/studio/cult/${list[(i + day) % list.length]}`);
+    return list.map((_, i) => list[(i + day) % list.length]);
   }
   function persPoster(n, wide) {
     const pool = persPool(n), k = Math.min(n, 5), txt = PERS_TXT[Math.min(n, 5)];
     const panels = Array.from({ length: k }, (_, i) => {
-      const url = pool[i % pool.length];
-      return `<i style="background-image:url('${url}')"></i>`;
+      const [imdb, x] = pool[i % pool.length];
+      return `<i style="background-image:url('/api/studio/cult/${imdb}');background-position:${x}% 30%"></i>`;
     }).join("");
     const billing = "STUDIO RYTHMO PRÉSENTE UNE PRODUCTION @RAPHICOLLAS · UNE SCÈNE À JOUER " + (n > 1 ? `À ${k >= 5 ? "CINQ ET PLUS" : ["", "", "DEUX", "TROIS", "QUATRE"][k]}` : "EN SOLO")
       + " · BANDE RYTHMO DE COULEUR · SÉPARATION DES VOIX · VOTRE VOIX DANS LE RÔLE PRINCIPAL";
