@@ -232,6 +232,7 @@
     $("#st-export").setAttribute("download", "");
     proj = next;
     dirty = false; saveState();
+    resetHistory();
     proj.speakers.forEach((s) => (s.color = PALETTE[s.id % PALETTE.length]));
     pool.forEach((a) => a.pause()); pool.clear();
     portraits = new Map(); grabPortraits(proj);
@@ -791,14 +792,14 @@
     $("#st-people").querySelectorAll("[data-portrait]").forEach((b) => (b.onclick = async () => {
       const s = speaker(Number(b.dataset.portrait));
       s.portrait = Math.round((video.currentTime || 0) * 100) / 100;
-      await save({ speakers: proj.speakers });
+      commitHistory(); await save({ speakers: proj.speakers });
       portraits = new Map(); grabPortraits(proj); renderPeople();
       D.toast(`Image de ${s.name} : celle de ${fmt(s.portrait)}`);
     }));
     $("#st-people").querySelectorAll("[data-auto]").forEach((a) => (a.onclick = async (e) => {
       e.preventDefault();
       delete speaker(Number(a.dataset.auto)).portrait;
-      await save({ speakers: proj.speakers });
+      commitHistory(); await save({ speakers: proj.speakers });
       portraits = new Map(); grabPortraits(proj); renderPeople();
     }));
     // Supprimer un personnage (détecté en trop) : ses répliques passent au personnage choisi, ses prises doivent être supprimées avant
@@ -816,7 +817,7 @@
       proj.words.forEach((w) => { if (w.sp === s.id) w.sp = to.id; });
       proj.speakers = others;
       if (who === s.id) who = to.id;
-      await save({ words: proj.words, speakers: proj.speakers });
+      commitHistory(); await save({ words: proj.words, speakers: proj.speakers });
       refresh(); renderWho(); renderLines(); renderClips();
       portraits = new Map(); grabPortraits(proj); renderPeople();
       D.toast(`${s.name} supprimé` + (n ? ` : ses répliques sont à ${to.name}` : ""));
@@ -824,12 +825,12 @@
     $("#st-people").querySelectorAll("[data-intro]").forEach((el) => el.addEventListener("change", async () => {
       const s = speaker(Number(el.dataset.intro));
       if (el.checked) delete s.intro; else s.intro = false;
-      await save({ speakers: proj.speakers });
+      commitHistory(); await save({ speakers: proj.speakers });
       renderPeople();
     }));
     $("#st-people").querySelectorAll("input[data-sp]").forEach((el) => el.addEventListener("change", async () => {
       speaker(Number(el.dataset.sp)).name = el.value.trim() || `Personne ${Number(el.dataset.sp) + 1}`;
-      await save({ speakers: proj.speakers });
+      commitHistory(); await save({ speakers: proj.speakers });
       renderWho(); renderLines(); renderClips();
     }));
   }
@@ -895,7 +896,7 @@
       if (!proj.speakers.some((s) => s.id === who)) who = proj.speakers[0].id;
       $("#st-sp-warn").classList.toggle("hidden", !proj.speakers_error);
       $("#st-sp-warn").textContent = proj.speakers_error || "";
-      refresh(); renderAll();
+      refresh(); renderAll(); resetHistory();
       const n = proj.speakers.length;
       D.toast(`${n} personne${n > 1 ? "s" : ""} détectée${n > 1 ? "s" : ""}`);
     }, 1500);
@@ -1164,10 +1165,57 @@
     el.classList.add("now");
     if (!box.contains(document.activeElement) && mode !== "idle") box.scrollTo({ top: el.offsetTop - box.offsetTop - 60, behavior: "smooth" });
   }
+  // ------------------------------------------------------------ revenir en arrière
+  // Chaque modification (texte, personnage d'une réplique, mot glissé sur la bande, nom, image, présentation,
+  // suppression d'un personnage) garde l'état d'avant. La frappe d'une même réplique compte pour une seule étape.
+  let undoStack = [], lastState = null, lastTag = "", lastAt = 0;
+  const snapState = () => JSON.stringify({ words: proj.words, speakers: proj.speakers });
+  function undoButtons() {
+    document.querySelectorAll(".st-undo").forEach((b) => (b.disabled = !undoStack.length));
+  }
+  function resetHistory() {
+    undoStack = []; lastState = proj ? snapState() : null; lastTag = ""; undoButtons();
+  }
+  function commitHistory(tag) {
+    if (!proj || lastState === null) return;
+    const cur = snapState();
+    if (cur === lastState) return;
+    const now = Date.now();
+    const sameTyping = tag && tag === lastTag && now - lastAt < 2500;
+    if (!sameTyping) { undoStack.push(lastState); if (undoStack.length > 200) undoStack.shift(); }
+    lastState = cur; lastTag = tag || ""; lastAt = now;
+    undoButtons();
+  }
+  async function undo() {
+    if (!proj || client) return;
+    const typing = document.activeElement;
+    if (typing && typing.matches("#st-lines textarea, #st-people input")) typing.blur();   // la frappe en cours compte d'abord
+    if (!undoStack.length) return;
+    const prev = JSON.parse(undoStack.pop());
+    proj.words = prev.words; proj.speakers = prev.speakers;
+    proj.speakers.forEach((sp) => (sp.color = PALETTE[sp.id % PALETTE.length]));
+    if (!proj.speakers.some((sp) => sp.id === who)) who = proj.speakers[0].id;
+    lastState = snapState(); lastTag = "";
+    undoButtons();
+    refresh(); renderAll();
+    portraits = new Map(); grabPortraits(proj); renderPeople();
+    clearTimeout(saveTimer);
+    markDirty();
+    saveTimer = setTimeout(async () => { dirty = false; await save({ words: proj.words, speakers: proj.speakers }); saveState(); }, 300);
+    D.toast("Modification annulée");
+  }
+  document.querySelectorAll(".st-undo").forEach((b) => (b.onclick = () => undo()));
+  document.addEventListener("keydown", (e) => {   // Ctrl+Z / Cmd+Z, hors d'une zone de texte (elle garde son propre Ctrl+Z)
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+    if (!proj || client || $("#st-editor").classList.contains("hidden") || e.target.matches("input, textarea, select")) return;
+    e.preventDefault(); undo();
+  });
+
   // ------------------------------------------------------------ modifications appliquées tout de suite
   let saveTimer = null;
-  function applyWords(words, rerender) {
+  function applyWords(words, rerender, tag) {
     proj.words = words;
+    commitHistory(tag);
     refresh();
     if (rerender) renderLines();
     renderPeople();
@@ -1189,7 +1237,7 @@
     }
     const first = l.words[0], last = l.words[l.words.length - 1];
     const before = lines.length;
-    applyWords([...proj.words.slice(0, first), ...fresh, ...proj.words.slice(last + 1)], false);
+    applyWords([...proj.words.slice(0, first), ...fresh, ...proj.words.slice(last + 1)], false, "text");
     if (done || lines.length !== before) renderLines();
   }
 

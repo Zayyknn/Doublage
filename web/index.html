@@ -114,6 +114,7 @@
         <button class="btn small ghost" id="st-back">← Vidéos</button>
         <b class="client-only st-scene-name" id="st-scene-name"></b>
         <button class="btn small st-save studio-only" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button>
+        <button class="btn small ghost st-undo studio-only" disabled title="Annule la dernière modification (Ctrl+Z / ⌘Z)">↶ Revenir en arrière</button>
         <a class="btn small ghost studio-only" id="st-export" title="Le MP4 sans les voix, avec sa bande rythmo, à ajouter dans l'onglet Jouer">⬇ Exporter la scène (pour Jouer)</a></div>
       <h1 id="st-title" style="font-size:24px"></h1>
       <div class="notice warn hidden" id="st-mic-warn"></div>
@@ -186,7 +187,7 @@
         <h2>Texte</h2>
         <p class="hint studio-only" style="margin-top:0">Prépare ta vidéo : corrige les mots ou change le personnage, la bande suit tout de suite. Sur la bande, chaque personnage a sa ligne : glisse un mot sur la ligne d'un autre personnage pour le lui donner. Maj + glisser emmène la fin de sa phrase ; glisser l'étiquette du personnage déplace toute la réplique.</p>
         <div class="lines" id="st-lines"></div>
-        <div class="btns pro-only" style="margin-top:12px"><button class="btn small st-save" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button><button class="btn small ghost danger studio-only" id="st-delete">Supprimer la vidéo</button></div>
+        <div class="btns pro-only" style="margin-top:12px"><button class="btn small st-save" title="Ctrl+S / ⌘S">✓ Modifications enregistrées</button><button class="btn small ghost st-undo studio-only" disabled title="Annule la dernière modification (Ctrl+Z / ⌘Z)">↶ Revenir en arrière</button><button class="btn small ghost danger studio-only" id="st-delete">Supprimer la vidéo</button></div>
       </div>
 
       <div class="glass card studio-only">
