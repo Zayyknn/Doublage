@@ -1100,7 +1100,7 @@
         <button class="t" data-seek="${i}" title="Aller à cette réplique">${fmt(l.s)}</button></div>
         <textarea data-i="${i}" rows="1" spellcheck="true">${esc(l.words.map((k) => proj.words[k].w).join(" "))}</textarea></div>`).join("") ||
       `<p class="hint">Aucune parole détectée dans cette vidéo.</p>`;
-    const grow = (el) => { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; };
+    const grow = growLine;
     $("#st-lines").querySelectorAll("select").forEach((el) => {
       el.value = lines[el.dataset.i].sp;
       el.addEventListener("change", () => {      // le personnage change tout de suite, sur la bande aussi
@@ -1127,6 +1127,20 @@
     }));
     activeLine = -1;
   }
+  // Hauteur d'une réplique = son texte. Mesurée seulement quand la carte est visible : rendue cachée
+  // (autre onglet, carte repliée), scrollHeight vaut 0 et on ne voyait plus que le bas des lettres.
+  function growLine(el) {
+    if (!el.offsetParent) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }
+  let linesWidth = 0;
+  new ResizeObserver(([e]) => {   // la carte apparaît ou change de largeur : on remesure tout
+    const w = Math.round(e.contentRect.width);
+    if (w === linesWidth) return;
+    linesWidth = w;   // 0 quand la carte est cachée : la prochaine apparition remesure
+    $("#st-lines").querySelectorAll("textarea").forEach(growLine);
+  }).observe($("#st-lines"));
   let activeLine = -1;
   function markActiveLine(t) {  // la réplique en cours est surlignée dans le panneau Texte
     const i = lines.findIndex((l) => t >= l.s - 0.3 && t < l.e + 0.3);
