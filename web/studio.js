@@ -398,6 +398,14 @@
     // les mots : chacun couvre exactement sa durée ; s'il est tenu longtemps, un trait le prolonge
     ctx.font = `700 ${fs}px "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif`;
     boxes = [];
+    // début du mot suivant sur la même ligne : un mot ne doit jamais déborder dessus
+    const nextOnRow = new Array(proj.words.length).fill(Infinity), lastOnRow = {};
+    proj.words.map((w, k) => k).sort((a, b) => proj.words[a].s - proj.words[b].s).forEach((k) => {
+      if (drag && drag.moved && drag.set.has(k)) return;
+      const r = wordRow[k] || 0;
+      if (lastOnRow[r] !== undefined) nextOnRow[lastOnRow[r]] = proj.words[k].s;
+      lastOnRow[r] = k;
+    });
     proj.words.forEach((w, k) => {
       const x = bar + (w.s - t) * pps;
       if (x > W + 10) return;
@@ -407,12 +415,15 @@
       const dragged = drag && drag.moved && drag.set.has(k);
       const y = dragged ? dragY(wordRow[k] || 0) : textY(wordRow[k] || 0);
       const natural = ctx.measureText(w.w).width || 1;
-      const scale = Math.max(0.55, Math.min((width - fs * 0.25) / natural, 1.3));
-      const textEnd = x + natural * scale, end = x + width;
+      let scale = Math.max(0.55, Math.min((width - fs * 0.25) / natural, 1.3));
+      const room = dragged ? Infinity : (nextOnRow[k] - w.s) * pps - fs * 0.2;   // place jusqu'au mot suivant
+      if (natural * scale > room) scale = Math.max(0.02, room / natural);
+      const squeeze = scale < 0.45 ? Math.max(0.4, scale / 0.45) : 1;        // très serré : le mot rapetisse aussi en hauteur
+      const textEnd = x + natural * scale, end = Math.min(x + width, x + room + fs * 0.1);
       boxes.push({ k, x0: x, x1: Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0 });
       ctx.globalAlpha = (focus && w.sp !== who ? 0.35 : 1) * (end < bar ? 0.45 : 1);
       ctx.fillStyle = s.color;
-      ctx.save(); ctx.translate(x, y); ctx.scale(scale, 1); ctx.fillText(w.w, 0, 1); ctx.restore();
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale, squeeze); ctx.fillText(w.w, 0, 1); ctx.restore();
       if (end - textEnd > fs * 1.2) ctx.fillRect(textEnd + 2, y + fs * 0.36, end - textEnd - 2, Math.max(2, fs * 0.07));
       ctx.globalAlpha = 1;
     });
