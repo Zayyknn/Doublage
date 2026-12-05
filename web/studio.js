@@ -420,7 +420,8 @@
       const shifted = drag && drag.axis === "time" && drag.set.has(k);
       const x = bar + (w.s - t + (shifted ? drag.dt : 0)) * pps;
       if (x > W + 10) return;
-      const width = Math.max((w.e - w.s) * pps, 4);
+      const we = drag && drag.resize && drag.k === k ? drag.e : w.e;   // fin en train d'être tirée à la souris
+      const width = Math.max((we - w.s) * pps, 4);
       if (x + width + 20 < -10) return;
       const s = speaker(w.sp);
       const dragged = drag && drag.axis === "row" && drag.set.has(k);
@@ -431,7 +432,7 @@
       if (natural * scale > room) scale = Math.max(0.02, room / natural);
       const squeeze = scale < 0.45 ? Math.max(0.4, scale / 0.45) : 1;        // très serré : le mot rapetisse aussi en hauteur
       const textEnd = x + natural * scale, end = Math.min(x + width, x + room + fs * 0.1);
-      boxes.push({ k, x0: x, x1: Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0 });
+      boxes.push({ k, x0: x, x1: Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0, end, trail: end - textEnd > fs * 1.2 });
       if (sel.has(w)) {   // mot sélectionné : un bloc surligné à sa couleur
         ctx.save(); ctx.fillStyle = s.color; ctx.strokeStyle = s.color; ctx.lineWidth = 2;
         roundRect(ctx, x - 4, y - fs * 0.6, Math.max(textEnd, x + 8) - x + 8, fs * 1.2, 6);
@@ -440,7 +441,10 @@
       ctx.globalAlpha = (focus && w.sp !== who ? 0.35 : 1) * (end < bar ? 0.45 : 1) * (s.vo ? 0.4 : 1);
       ctx.fillStyle = s.color;
       ctx.save(); ctx.translate(x, y); ctx.scale(scale, squeeze); ctx.fillText(w.w, 0, 1); ctx.restore();
-      if (end - textEnd > fs * 1.2) ctx.fillRect(textEnd + 2, y + fs * 0.36, end - textEnd - 2, Math.max(2, fs * 0.07));
+      if (end - textEnd > fs * 1.2) {
+        ctx.fillRect(textEnd + 2, y + fs * 0.36, end - textEnd - 2, Math.max(2, fs * 0.07));
+        if (sel.has(w) || (drag && drag.resize && drag.k === k)) ctx.fillRect(end - 3, y + fs * 0.12, 3, fs * 0.5);   // poignée : la fin du mot
+      }
       ctx.globalAlpha = 1;
     });
     // trait de synchro : la barre rouge de la DA, avec son halo
@@ -1426,7 +1430,8 @@
   function hit(e) {
     const r = band.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const row = Math.min(ROWS() - 1, Math.max(0, Math.floor(y / laneH())));
-    return { x, y, row, box: boxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3),
+    return { x, y, row, handle: boxes.find((b) => b.row === row && b.trail && x >= b.end - 9 && x <= b.end + 2),
+             box: boxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3),
              tag: tagBoxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3) };
   }
   // Glisser vers la gauche ou la droite : la sélection est recalée dans le temps, sans toucher au reste de la bande — elle
@@ -1448,12 +1453,52 @@
     }
     return { min: Math.min(0, min), max: Math.max(0, max) };
   }
+  // Fin d'un mot (son trait) : jusqu'au mot suivant du même personnage au plus
+  function endLimit(k) {
+    const w = proj.words[k];
+    let next = video.duration || proj.duration || w.e + 60;
+    proj.words.forEach((o, j) => { if (j !== k && o.sp === w.sp && o.s >= w.s + 0.001) next = Math.min(next, o.s); });
+    return Math.max(w.e, next - 0.02);
+  }
+  function setWordEnd(k, e) {
+    const w = proj.words[k], next = { ...w, e: +e.toFixed(3) };
+    const words = proj.words.slice(); words[k] = next;
+    sel = new Set([next]); selAnchor = next;
+    applyWords(words, true);
+    D.toast(`« ${w.w} » dure maintenant ${(next.e - next.s).toFixed(1).replace(".", ",")} s`, 1800);
+  }
+  // Retour arrière / Suppr avec des mots sélectionnés sur la bande : leur trait raccourcit de 0,1 s par appui (Maj : 0,5 s)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Backspace" && e.key !== "Delete") return;
+    if (!proj || client || !sel.size || $("#st-editor").classList.contains("hidden")) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 0.5 : 0.1, words = proj.words.slice(), kept = new Set();
+    let changed = 0;
+    words.forEach((w, k) => {
+      if (!sel.has(w)) return;
+      const e2 = Math.max(w.s + 0.08, w.e - step);
+      if (e2 < w.e - 0.001) { words[k] = { ...w, e: +e2.toFixed(3) }; changed++; }
+      kept.add(words[k]);
+    });
+    if (!changed) { D.toast("Le mot est déjà au plus court", 1500); return; }
+    sel = kept;
+    applyWords(words, true);
+  });
   const selIndexes = () => new Set(proj.words.map((w, k) => (sel.has(w) ? k : -1)).filter((k) => k >= 0));
   band.addEventListener("pointerdown", (e) => {
     if (!proj || client || mode === "record" || mode === "countdown") return;
     const h = hit(e), ctrl = e.ctrlKey || e.metaKey;
     const lab = laneLabels.find((l) => h.x >= l.x0 && h.x <= l.x1 && h.y >= l.y0 && h.y <= l.y1);
     if (lab) { toggleVo(proj.speakers[lab.row]); return; }
+    if (h.handle && !ctrl && !e.shiftKey) {   // bout du trait : on raccourcit (ou rallonge) la durée du mot
+      const w = proj.words[h.handle.k];
+      sel = new Set([w]); selAnchor = w;
+      drag = { resize: true, k: h.handle.k, x0: e.clientX, e0: w.e, e: w.e, min: w.s + 0.08, max: endLimit(h.handle.k) };
+      band.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
     if (!h.box) { if (!ctrl && !e.shiftKey) sel.clear(); return; }
     const w = proj.words[h.box.k];
     let toggleOff = false, collapse = false;
@@ -1479,7 +1524,11 @@
     if (e.key === "Escape" && sel.size && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) sel.clear();
   });
   band.addEventListener("pointermove", (e) => {
-    if (!drag) { const h = proj && !client ? hit(e) : {}; band.style.cursor = h.box ? "grab" : ""; return; }
+    if (!drag) { const h = proj && !client ? hit(e) : {}; band.style.cursor = h.handle ? "ew-resize" : h.box ? "grab" : ""; return; }
+    if (drag.resize) {
+      drag.e = Math.max(drag.min, Math.min(drag.max, drag.e0 + (e.clientX - drag.x0) / bandPps()));
+      return;
+    }
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (!drag.axis) {
       if (Math.hypot(dx, dy) < 6) return;
@@ -1496,6 +1545,12 @@
     }
   });
   band.addEventListener("pointerup", () => {
+    if (drag && drag.resize) {
+      const { k, e0, e } = drag;
+      drag = null; band.style.cursor = "";
+      if (Math.abs(e - e0) >= 0.01) setWordEnd(k, e);
+      return;
+    }
     if (!drag) return;
     const { set, from, row, axis, dt, word, toggleOff, collapse } = drag;
     drag = null; band.style.cursor = "";
