@@ -47,11 +47,11 @@
     });
     return out;
   }
-  function buildLines(words) {  // répliques : mots qui se suivent, même personne, moins d'1 s d'écart
+  function buildLines(words) {  // répliques : mots qui se suivent, même personne, moins d'1 s d'écart ; « nl » = bulle coupée à la main
     const out = [];
     words.forEach((w, i) => {
       const last = out[out.length - 1];
-      if (last && last.sp === w.sp && w.s - last.e < 1.0) { last.words.push(i); last.e = w.e; }
+      if (last && last.sp === w.sp && w.s - last.e < 1.0 && !w.nl) { last.words.push(i); last.e = w.e; }
       else out.push({ sp: w.sp, s: w.s, e: w.e, words: [i] });
     });
     return out;
@@ -1131,6 +1131,35 @@
         timer = setTimeout(() => applyText(Number(el.dataset.i), el.value), 400);
       });
       el.addEventListener("blur", () => { clearTimeout(timer); applyText(Number(el.dataset.i), el.value, true); });
+      // Entrée : coupe la réplique en deux bulles à l'endroit du curseur (même personnage, à changer ensuite si besoin).
+      // Retour arrière tout au début : recolle la bulle à celle d'avant si elle avait été coupée à la main.
+      el.addEventListener("keydown", (e) => {
+        const i = Number(el.dataset.i);
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          clearTimeout(timer);
+          const cut = el.value.slice(0, el.selectionStart).trim().split(/\s+/).filter(Boolean).length;
+          applyText(i, el.value);
+          const l = lines[i];
+          if (!l || cut <= 0 || cut >= l.words.length) { D.toast("Place le curseur entre deux mots pour couper la réplique"); return; }
+          proj.words[l.words[cut]].nl = 1;
+          applyWords(proj.words, true);
+          const next = $("#st-lines").querySelector(`textarea[data-i="${i + 1}"]`);
+          if (next) { next.focus(); next.setSelectionRange(0, 0); }
+        } else if (e.key === "Backspace" && el.selectionStart === 0 && el.selectionEnd === 0 && i > 0) {
+          const l = lines[i], w = l && proj.words[l.words[0]];
+          if (!w || !w.nl) return;
+          e.preventDefault();
+          clearTimeout(timer);
+          applyText(i, el.value);
+          const first = proj.words[lines[i].words[0]];
+          delete first.nl;
+          const prevLen = lines[i - 1].words.map((k) => proj.words[k].w).join(" ").length;
+          applyWords(proj.words, true);
+          const prev = $("#st-lines").querySelector(`textarea[data-i="${i - 1}"]`);
+          if (prev) { prev.focus(); prev.setSelectionRange(prevLen + 1, prevLen + 1); }
+        }
+      });
       el.addEventListener("focus", () => { if (mode === "idle") video.currentTime = Math.max(0, lines[el.dataset.i].s - 0.8); });
     });
     $("#st-lines").querySelectorAll("[data-seek]").forEach((b) => (b.onclick = () => {
@@ -1234,6 +1263,7 @@
     else {                                 // nombre de mots changé : répartis sur la durée de la réplique
       const step = (l.e - l.s) / Math.max(1, text.length);
       fresh = text.map((w, k) => ({ w, s: l.s + k * step, e: l.s + (k + 1) * step - 0.02, sp: l.sp }));
+      if (old[0] && old[0].nl && fresh[0]) fresh[0].nl = 1;   // une bulle coupée à la main le reste
     }
     const first = l.words[0], last = l.words[l.words.length - 1];
     const before = lines.length;

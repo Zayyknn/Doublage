@@ -517,7 +517,8 @@ def update_project(project_id: str, data: dict = Body(...)):
         if "words" in data:
             ids = {s["id"] for s in data.get("speakers") or meta.get("speakers", [])}
             words = [{"w": str(w["w"]).strip()[:40], "s": float(w["s"]), "e": float(w["e"]),
-                      "sp": int(w.get("sp", 0)) if int(w.get("sp", 0)) in ids else 0}
+                      "sp": int(w.get("sp", 0)) if int(w.get("sp", 0)) in ids else 0,
+                      **({"nl": 1} if w.get("nl") else {})}   # bulle coupée à la main dans Préparer
                      for w in data["words"] if str(w.get("w", "")).strip()]
             write(path, "words.json", sorted(words, key=lambda w: w["s"]))
         if "speakers" in data:
@@ -680,7 +681,8 @@ def import_scene(data: dict = Body(...)):
         source.unlink(missing_ok=True)
     words, speakers = [], core.speakers_meta(1)
     if scene:
-        words = [{"w": str(w["w"])[:40], "s": float(w["s"]), "e": float(w["e"]), "sp": int(w.get("sp", 0))}
+        words = [{"w": str(w["w"])[:40], "s": float(w["s"]), "e": float(w["e"]), "sp": int(w.get("sp", 0)),
+                  **({"nl": 1} if w.get("nl") else {})}
                  for w in scene["words"] if str(w.get("w", "")).strip()]
         if scene.get("speakers"):
             speakers = [{"id": int(s["id"]), "name": str(s.get("name") or f"Personne {int(s['id']) + 1}")[:30],
