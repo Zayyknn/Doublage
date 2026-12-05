@@ -351,6 +351,7 @@
     ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
+  const bandPps = () => baseLane() * (W < 600 ? 3.6 : 4.4);   // pixels par seconde : assez vite pour que les mots tiennent sans se tasser
   function draw() {
     requestAnimationFrame(draw);
     if (!proj || $("#st-editor").classList.contains("hidden")) return;
@@ -361,7 +362,7 @@
     ctx.clearRect(0, 0, W, H);
     const t = clock();
     const lh = laneH();
-    const pps = baseLane() * (W < 600 ? 3.6 : 4.4);  // pixels par seconde : assez vite pour que les mots tiennent sans se tasser
+    const pps = bandPps();
     const bar = Math.round(W * 0.33);
     const focus = mode === "record" || mode === "countdown";
     const fs = Math.round(lh * 0.5);
@@ -409,12 +410,13 @@
       lastOnRow[r] = k;
     });
     proj.words.forEach((w, k) => {
-      const x = bar + (w.s - t) * pps;
+      const shifted = drag && drag.axis === "time" && drag.set.has(k);
+      const x = bar + (w.s - t + (shifted ? drag.dt : 0)) * pps;
       if (x > W + 10) return;
       const width = Math.max((w.e - w.s) * pps, 4);
       if (x + width + 20 < -10) return;
       const s = speaker(w.sp);
-      const dragged = drag && drag.moved && drag.set.has(k);
+      const dragged = drag && drag.axis === "row" && drag.set.has(k);
       const y = dragged ? dragY(wordRow[k] || 0) : textY(wordRow[k] || 0);
       const natural = ctx.measureText(w.w).width || 1;
       let scale = Math.max(0.55, Math.min((width - fs * 0.25) / natural, 1.3));
@@ -1367,27 +1369,63 @@
     }
     return { line: null, set };
   }
+  // Glisser un mot : vers la gauche ou la droite, il est recalé dans le temps (avec Maj : la fin de sa phrase ; avec Ctrl :
+  // toute la réplique) sans toucher au reste de la bande — il s'arrête contre les mots voisins du même personnage.
+  // Vers le haut ou le bas, il passe à un autre personnage. Le sens est choisi au début du geste.
+  function timeLimits(set) {
+    const ks = [...set], mine = ks.map((k) => proj.words[k]);
+    const first = Math.min(...mine.map((w) => w.s)), last = Math.max(...mine.map((w) => w.e)), sp = mine[0].sp;
+    let prevEnd = 0, nextStart = video.duration || proj.duration || last + 60;
+    proj.words.forEach((w, k) => {
+      if (set.has(k) || w.sp !== sp) return;
+      if (w.e <= first + 0.001) prevEnd = Math.max(prevEnd, w.e);
+      else if (w.s >= last - 0.001) nextStart = Math.min(nextStart, w.s);
+    });
+    return { min: Math.min(0, prevEnd + 0.02 - first), max: Math.max(0, nextStart - 0.02 - last) };
+  }
   band.addEventListener("pointerdown", (e) => {
-    if (!proj || client || ROWS() < 2 || mode === "record" || mode === "countdown") return;
+    if (!proj || client || mode === "record" || mode === "countdown") return;
     const h = hit(e);
     if (!h.box && !h.tag) return;
     const from = h.tag ? h.tag.row : h.box.row;
     h.shift = e.shiftKey; h.whole = e.ctrlKey || e.metaKey;
-    drag = { ...dragSet(h), from, y: h.y, row: from, moved: false };
+    drag = { ...dragSet(h), from, y: h.y, row: from, moved: false, x0: e.clientX, y0: e.clientY, axis: null, dt: 0 };
+    drag.lim = timeLimits(drag.set);
     band.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   band.addEventListener("pointermove", (e) => {
-    if (!drag) { const h = proj && !client && ROWS() > 1 ? hit(e) : {}; band.style.cursor = h.box || h.tag ? "grab" : ""; return; }
-    const h = hit(e);
-    drag.y = h.y; drag.row = h.row; drag.moved = true;
-    band.style.cursor = "grabbing";
+    if (!drag) { const h = proj && !client ? hit(e) : {}; band.style.cursor = h.box || h.tag ? "grab" : ""; return; }
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 6) return;
+      drag.axis = Math.abs(dx) >= Math.abs(dy) || ROWS() < 2 ? "time" : "row";
+    }
+    drag.moved = true;
+    if (drag.axis === "time") {
+      drag.dt = Math.max(drag.lim.min, Math.min(drag.lim.max, dx / bandPps()));
+      band.style.cursor = "ew-resize";
+    } else {
+      const h = hit(e);
+      drag.y = h.y; drag.row = h.row;
+      band.style.cursor = "grabbing";
+    }
   });
   band.addEventListener("pointerup", () => {
     if (!drag) return;
-    const { set, from, row } = drag;
+    const { set, from, row, axis, dt } = drag;
     drag = null; band.style.cursor = "";
-    if (row === from) return;
+    if (axis === "time") {
+      if (Math.abs(dt) < 0.01) return;
+      const words = proj.words.map((w, k) => set.has(k) ? { ...w, s: +(w.s + dt).toFixed(3), e: +(w.e + dt).toFixed(3) } : w);
+      const moved = [...set].sort((a, b) => a - b).map((k) => words[k]);
+      words.sort((a, b) => a.s - b.s);   // le serveur range aussi les mots par début
+      applyWords(words, true);
+      const text = moved.map((w) => w.w).join(" ");
+      D.toast(`« ${text.length > 40 ? text.slice(0, 38) + "…" : text} » ${dt > 0 ? "+" : "−"}${Math.abs(dt).toFixed(2).replace(".", ",")} s`, 2500);
+      return;
+    }
+    if (axis !== "row" || row === from) return;
     // Les mots vont au personnage de la ligne visée (une ligne par personnage)
     const ks = [...set].sort((a, b) => a - b);
     const best = (proj.speakers[row] || {}).id;
