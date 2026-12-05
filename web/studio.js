@@ -432,7 +432,8 @@
       if (natural * scale > room) scale = Math.max(0.02, room / natural);
       const squeeze = scale < 0.45 ? Math.max(0.4, scale / 0.45) : 1;        // très serré : le mot rapetisse aussi en hauteur
       const textEnd = x + natural * scale, end = Math.min(x + width, x + room + fs * 0.1);
-      boxes.push({ k, x0: x, x1: Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0, end, trail: end - textEnd > fs * 1.2 });
+      const trail = end - textEnd > fs * 1.2;   // trait derrière le mot : c'est sa durée, on le raccourcit en le glissant
+      boxes.push({ k, x0: x, x1: trail ? textEnd : Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0, end, textEnd, trail });
       if (sel.has(w)) {   // mot sélectionné : un bloc surligné à sa couleur
         ctx.save(); ctx.fillStyle = s.color; ctx.strokeStyle = s.color; ctx.lineWidth = 2;
         roundRect(ctx, x - 4, y - fs * 0.6, Math.max(textEnd, x + 8) - x + 8, fs * 1.2, 6);
@@ -1430,7 +1431,7 @@
   function hit(e) {
     const r = band.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const row = Math.min(ROWS() - 1, Math.max(0, Math.floor(y / laneH())));
-    return { x, y, row, handle: boxes.find((b) => b.row === row && b.trail && x >= b.end - 9 && x <= b.end + 2),
+    return { x, y, row, handle: boxes.find((b) => b.row === row && b.trail && x > b.textEnd + 3 && x <= b.end + 4),
              box: boxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3),
              tag: tagBoxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3) };
   }
