@@ -1002,7 +1002,7 @@ input, select, textarea { font-family: var(--font); }
    pose html.nf-classic et l'affichage redevient exactement celui de la 1.5.36. */
 @media (min-width: 1000px) {
   /* l'image d'accueil laisse dépasser la première rangée en bas de l'écran */
-  html:not(.nf-classic) .nf-hero { min-height: clamp(420px, 76vh, 820px); margin-bottom: 4px; justify-content: flex-start; background: var(--ink); }
+  html:not(.nf-classic) .nf-hero { min-height: max(340px, calc(100vh - (clamp(128px, 10.6vw, 176px) * 1.5 + 76px))); margin-bottom: 4px; justify-content: flex-start; background: var(--ink); }   /* la première rangée entière sous l image, sans défiler */
   /* titre, infos et boutons calés à gauche, sur la même marge que le logo de la barre et les rangées */
   html:not(.nf-classic) .nf-hero-in { text-align: left; padding: 0 0 clamp(34px, 8vh, 72px) 4.35%; max-width: min(46%, 640px); }
   html:not(.nf-classic) .nf-logo { margin: 0 0 16px; max-width: min(440px, 100%); max-height: 19vh; object-position: left bottom; }
@@ -1032,3 +1032,5 @@ html:not(.nf-classic) .pers-film .pers-count { margin-top: 0; font-size: 12.5px;
 html:not(.nf-classic) .pers-film.empty .pp { opacity: .45; filter: saturate(.6); }
 html:not(.nf-classic) .pers-film.empty .pers-count { color: rgba(255,255,255,.4); font-weight: 500; }
 html:not(.nf-classic) .pers-film.empty:hover .pp { opacity: .7; }
+html:not(.nf-classic) .nf-bgv { object-position: center 28%; }   /* image moins haute : on garde le haut (les visages) */
+html:not(.nf-classic) .nf-bgi:not(.poster) { object-position: center 25%; }
