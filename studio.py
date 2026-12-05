@@ -318,7 +318,7 @@ def projects():
             if path.is_dir() and (path / "meta.json").exists():
                 meta = read(path, "meta.json", {})
                 items.append({"id": path.name, "title": meta.get("title", path.name), "created": meta.get("created", 0),
-                              "duration": meta.get("duration"), "speakers": len(meta.get("speakers", [])) or 1,
+                              "duration": meta.get("duration"), "speakers": len([s for s in meta.get("speakers", []) if not s.get("vo")]) or 1,
                               "finals": _finals(path), "clips": len(read(path, "clips.json", [])),
                               "film": meta.get("film"),
                               "players": meta.get("players"),   # nombre de personnes pour jouer la scène (tag), sinon None
@@ -709,8 +709,11 @@ def _ffmeta_escape(text: str) -> str:
 def export_scene(project_id: str):
     path = project(project_id)
     meta = read(path, "meta.json", {})
-    scene = {"v": 1, "title": meta.get("title", project_id), "words": read(path, "words.json", []),
-             "speakers": [{k: s[k] for k in ("id", "name", "portrait", "intro") if k in s} for s in meta.get("speakers", [])],
+    # personnages « voix d'origine » : déjà dans le son de la scène, ils ne sont pas à doubler — ni bande ni personnage
+    vo = {s["id"] for s in meta.get("speakers", []) if s.get("vo")}
+    scene = {"v": 1, "title": meta.get("title", project_id),
+             "words": [w for w in read(path, "words.json", []) if w.get("sp", 0) not in vo],
+             "speakers": [{k: s[k] for k in ("id", "name", "portrait", "intro") if k in s} for s in meta.get("speakers", []) if s["id"] not in vo],
              "latency_ms": meta.get("latency_ms", 0)}
     title = re.sub(r"[^\w .()'-]", "", str(scene["title"])).strip() or "scene"
     out = path / ".export.mp4"

@@ -230,8 +230,16 @@
     editor.classList.toggle("imported", !!next.imported);
     $("#st-back").textContent = client ? "← Scènes" : "← Vidéos";
     $("#st-export").href = `/api/studio/${encodeURIComponent(id)}/export`;
+    $("#st-export").onclick = (e) => {   // la scène exportée emporte le son tel quel : voix d'origine à jour d'abord
+      if (!proj.imported && voSig() !== (proj.voices_sig || "|")) { e.preventDefault(); D.toast("Clique d'abord sur « Mettre à jour les voix » : la scène exportée garde le son tel qu'il est.", 5000); }
+    };
     $("#st-export").setAttribute("download", "");
     proj = next;
+    if (client && proj.speakers.some((s) => s.vo) && proj.speakers.some((s) => !s.vo)) {   // Jouer : seulement ceux à doubler
+      const vo = new Set(proj.speakers.filter((s) => s.vo).map((s) => s.id));
+      proj.speakers = proj.speakers.filter((s) => !vo.has(s.id));
+      proj.words = proj.words.filter((w) => !vo.has(w.sp));
+    }
     dirty = false; saveState();
     resetHistory();
     proj.speakers.forEach((s) => (s.color = PALETTE[s.id % PALETTE.length]));
@@ -643,7 +651,7 @@
   function intro() {            // résout true quand la présentation est finie, false si on l'a arrêtée
     const box = $("#st-intro"), logo = box.querySelector(".intro-logo"), cast = box.querySelector(".intro-cast");
     cast.querySelector("h2").textContent = proj.title.replace(/\s+\d{1,2}-\d{1,2}\s+\d{1,2}h\d{2}$/, "");
-    const shown = proj.speakers.filter((s) => s.intro !== false);   // décochées dans « Personnages et présentation »
+    const shown = proj.speakers.filter((s) => s.intro !== false && !s.vo);   // décochées dans « Personnages et présentation », ou en voix d'origine
     cast.querySelector(".cast").style.setProperty("--n", Math.max(1, shown.length));
     cast.querySelector(".cast").innerHTML = shown.map((s, i) =>
       `<div style="--c:${s.color};--i:${i}">${portraits.has(s.id) ? `<img src="${portraits.get(s.id)}" alt="">` : ""}<b>${esc(s.name)}</b></div>`).join("");
@@ -1036,7 +1044,7 @@
     $("#st-pub-hint").textContent = on ? (f ? "La scène est rangée avec ce film dans la Bibliothèque et dans Jouer." : "Elle est dans « Autres scènes » de la Bibliothèque et de Jouer.")
       : f ? "La scène sera rangée avec ce film, sa jaquette et son résumé." : "Elle sera rangée dans « Autres scènes ». Choisis le film pour avoir sa jaquette.";
     $("#st-pub-film").textContent = f ? "🎬 Changer de film" : "🎬 Choisir la jaquette du film";
-    const auto = Math.min(Math.max((proj.speakers || []).length || 1, 1), 5), cur = proj.players || auto;
+    const auto = Math.min(Math.max((proj.speakers || []).filter((s) => !s.vo).length || 1, 1), 5), cur = proj.players || auto;
     $("#st-pub-pers").innerHTML = [1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${cur === n ? "on" : ""}${proj.players ? "" : " auto"}">
       <b>${n >= 5 ? "5+" : n}</b><small>${n === 1 ? "personne" : "personnes"}</small></button>`).join("");
     $("#st-pub-pers-hint").textContent = proj.players ? `Rangée dans « ${n2t(proj.players)} » de Jouer.`
@@ -1170,6 +1178,7 @@
   ["#st-lat", "#st-vgain", "#st-again", "#st-keep"].forEach((s) => $(s).addEventListener("change", saveMix));
 
   async function save(data) {
+    if (client && (data.words || data.speakers)) return true;   // Jouer montre une scène allégée (sans voix d'origine) : rien à réécrire
     try {
       await D.api(`/api/studio/${encodeURIComponent(proj.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       return true;
