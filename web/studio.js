@@ -305,6 +305,15 @@
     W = band.clientWidth; H = band.clientHeight;
     band.width = W * DPR; band.height = H * DPR;
     document.documentElement.style.setProperty("--band-h", H + "px");
+    fitCine();
+  }
+  // Mode ciné : la vidéo prend toute la hauteur que laissent le titre (au-dessus) et la bande + les commandes (en dessous)
+  function fitCine() {
+    if (!editor.classList.contains("cine") || client || editor.classList.contains("hidden")) { editor.style.removeProperty("--cine-h"); return; }
+    const v = video.getBoundingClientRect(), stage = $("#st-editor .stage").getBoundingClientRect();
+    if (!v.height) return;
+    const above = v.top + window.scrollY, below = stage.bottom - v.bottom;
+    editor.style.setProperty("--cine-h", Math.max(180, Math.floor(window.innerHeight - above - below - 12)) + "px");
   }
   window.addEventListener("resize", resize);
   document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
@@ -1887,7 +1896,7 @@
 
   // ------------------------------------------------------------ Préparer : mode ciné
   const CINE = "studio-cine";
-  const setCine = (on) => { editor.classList.toggle("cine", on); try { localStorage.setItem(CINE, on ? "1" : ""); } catch {} setTimeout(resize, 30); };
+  const setCine = (on) => { editor.classList.toggle("cine", on); try { localStorage.setItem(CINE, on ? "1" : ""); } catch {} if (on) window.scrollTo({ top: 0 }); setTimeout(resize, 30); };
   $("#st-cine").onclick = () => setCine(!editor.classList.contains("cine"));
   try { if (localStorage.getItem(CINE)) editor.classList.add("cine"); } catch {}
 

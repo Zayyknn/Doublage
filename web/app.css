@@ -404,7 +404,12 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
   #st-editor.cine:not(.client) > * { grid-column: auto; }
   #st-editor.cine:not(.client) > .st-top, #st-editor.cine:not(.client) > .notice { grid-column: 1 / -1; }
   #st-editor.cine:not(.client) > .stage { grid-column: 1 / -1; grid-row: auto; position: static; }
-  #st-editor.cine:not(.client) .screen video { max-height: max(320px, 72vh); }   /* la vidéo en grand ; la bande suit en dessous */
+  /* Mode ciné : titre, vidéo, bande et commandes tiennent dans la fenêtre, sans défiler. Le titre passe sur la
+     ligne des boutons ; la hauteur de la vidéo (--cine-h) est calculée dans resize() d'après ce qui reste. */
+  #st-editor.cine:not(.client) > .st-top { grid-column: 1 / -1; grid-row: 1; justify-self: end; justify-content: flex-end; flex-wrap: nowrap !important; margin-bottom: 8px; }
+  #st-editor.cine:not(.client) > #st-title { grid-column: 1 / -1; grid-row: 1; justify-self: start; align-self: center; margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 660px); }
+  #st-editor.cine:not(.client) .stage .who { display: none; }
+  #st-editor.cine:not(.client) .screen video { max-height: var(--cine-h, 60vh); }
   #st-editor .screen video { max-height: max(260px, calc(100vh - var(--band-h, 130px) - 430px)); }
   /* pas de carte collante dans la colonne de droite : les cartes en verre se superposaient en défilant */
   #st-editor .lines { max-height: calc(100vh - 260px); }
