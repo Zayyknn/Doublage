@@ -992,3 +992,7 @@ input, select, textarea { font-family: var(--font); }
 .fh-drop:hover, .fh-drop.over { border-color: var(--sync); color: var(--ivory); }
 .fh-drop.has span { display: none; } .fh-drop.has { border-style: solid; }
 .fh-drop.has::after { content: "✕"; position: absolute; top: 4px; right: 6px; font-size: 13px; color: #fff; text-shadow: 0 0 4px #000; }
+/* Voix d'origine : bandeau « Mettre à jour les voix » sous les commandes */
+#st-vo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+#st-vo-bar.hidden { display: none; }
+#st-vo-bar .btn { width: auto; flex: none; }

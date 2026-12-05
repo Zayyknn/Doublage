@@ -23,7 +23,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 import api as engine
 import films
@@ -576,6 +576,8 @@ def _speaker_extra(s: dict) -> dict:
         extra["portrait"] = round(float(s["portrait"]), 2)
     if s.get("intro") is False:
         extra["intro"] = False
+    if s.get("vo") is True:   # « voix d'origine » : on ne le double pas, sa vraie voix reste dans la scène
+        extra["vo"] = True
     return extra
 
 
@@ -630,6 +632,26 @@ def recount(project_id: str, data: dict = Body(...)):
     return job
 
 
+@router.post("/{project_id}/voices")
+def rebuild_voices(project_id: str):
+    """« Mettre à jour les voix » : remet la voix d'origine des personnages réglés ainsi, sans refaire la séparation."""
+    path = project(project_id)
+    if not (path / "vocals.m4a").exists():
+        raise HTTPException(409, "Cette scène n'a pas de piste des voix (scène importée) : impossible d'y remettre une voix d'origine.")
+    if jobs.get(project_id, {}).get("running"):
+        raise HTTPException(409, "Un traitement est déjà en cours sur cette scène.")
+    meta = read(path, "meta.json", {})
+    try:
+        sig = core.build_vo_ambiance(path, read(path, "words.json", []), meta.get("speakers", []))
+    except RuntimeError as exc:
+        raise HTTPException(500, f"Mise à jour des voix impossible : {exc}") from exc
+    with lock:
+        meta = read(path, "meta.json", {})
+        meta["voices_sig"] = sig
+        write(path, "meta.json", meta)
+    return {"voices_sig": sig}
+
+
 @router.post("/{project_id}/separate", status_code=202)
 def reseparate(project_id: str):
     """Refait l'ambiance d'un projet existant avec la séparation haute qualité."""
@@ -651,8 +673,10 @@ def reseparate(project_id: str):
             core.ffmpeg("-i", str(hq_vocals), "-c:a", "aac", "-b:a", "160k", str(path / "vocals.new.m4a"))
             os.replace(path / "ambiance.new.mp4", path / "ambiance.mp4")
             os.replace(path / "vocals.new.m4a", path / "vocals.m4a")
+            (path / "ambiance.base.m4a").unlink(missing_ok=True)   # nouvelle ambiance sans voix : les voix d'origine sont à remettre
             with lock:
                 meta = read(path, "meta.json", {})
+                meta.pop("voices_sig", None)
                 meta["separation"] = "roformer"
                 meta.pop("separation_error", None)
                 write(path, "meta.json", meta)
@@ -828,14 +852,43 @@ def project_still(project_id: str):
     return FileResponse(out)
 
 
+MEDIA_TYPES = {".mp4": "video/mp4", ".m4a": "audio/mp4", ".webm": "video/webm", ".wav": "audio/wav"}
+RANGE_CHUNK = 4 * 1024 * 1024
+
+
+def _ranged(path: Path, header: str, media_type: str) -> Response:
+    """Morceau demandé par le lecteur (« Range »), lu puis fichier refermé aussitôt. Un FileResponse garde la vidéo
+    ouverte tant que le navigateur la lit, et Windows refuse alors de la remplacer (« Mettre à jour les voix »)."""
+    size = path.stat().st_size
+    first, _, last = header.split("=", 1)[1].split(",")[0].strip().partition("-")
+    if first:
+        start, end = int(first), int(last) if last else size - 1
+    else:   # « bytes=-500 » : la fin du fichier
+        start, end = max(0, size - int(last or 0)), size - 1
+    if start >= size:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+    end = min(end, start + RANGE_CHUNK - 1, size - 1)
+    with open(path, "rb") as f:
+        f.seek(start)
+        data = f.read(end - start + 1)
+    return Response(data, status_code=206, media_type=media_type,
+                    headers={"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}", "Cache-Control": "no-cache"})
+
+
 @router.get("/{project_id}/file/{name:path}")
-def project_file(project_id: str, name: str):
+def project_file(project_id: str, name: str, request: Request):
     base = project(project_id).resolve()
     if name == "original.mp4" and not (base / name).is_file():  # scène importée : déjà sans les voix, pas d'original
         name = "ambiance.mp4"
     path = (base / name).resolve()
     if base not in path.parents or not path.is_file() or path.name.startswith("."):
         raise HTTPException(404, "Fichier introuvable")
+    header = request.headers.get("range", "")
+    if header.startswith("bytes=") and path.suffix.lower() in MEDIA_TYPES and not path.name.startswith("final_"):
+        try:
+            return _ranged(path, header, MEDIA_TYPES[path.suffix.lower()])
+        except ValueError:
+            pass   # en-tête Range bizarre : le fichier entier
     return FileResponse(path, filename=path.name if path.name.startswith("final_") else None)
 
 

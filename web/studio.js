@@ -59,7 +59,8 @@
   function keepRanges() {       // quand faire entendre la voix d'origine des personnes non doublées
     const dubbed = new Set(proj.clips.map((c) => c.sp));
     const ranges = [];
-    proj.words.filter((w) => !dubbed.has(w.sp)).forEach((w) => {
+    const vo = new Set(proj.speakers.filter((s) => s.vo).map((s) => s.id));   // « voix d'origine » : déjà dans l'ambiance
+    proj.words.filter((w) => !dubbed.has(w.sp) && !vo.has(w.sp)).forEach((w) => {
       const s = Math.max(0, w.s - 0.25), e = w.e + 0.3, last = ranges[ranges.length - 1];  // marges larges : pas de voix hachée
       if (last && s - last[1] < 1.2) last[1] = Math.max(last[1], e); else ranges.push([s, e]);
     });
@@ -77,7 +78,7 @@
     }
   }
   function refresh() {
-    parts = keptParts(proj.clips); lines = buildLines(proj.words); keep = keepRanges(); placeLines();
+    parts = keptParts(proj.clips); lines = buildLines(proj.words); keep = keepRanges(); placeLines(); voPendingUi();
     if (W && band.clientHeight !== ROWS() * laneH()) resize();   // nombre de personnages changé : autant de lignes
   }
 
@@ -279,10 +280,12 @@
   function renderAll() { renderWho(); renderPeople(); renderClips(); renderFinals(); renderLines(); resize(); }
 
   function renderWho() {
-    $("#st-who").innerHTML = proj.speakers.map((s) =>
+    const dub = proj.speakers.filter((s) => !s.vo).length ? proj.speakers.filter((s) => !s.vo) : proj.speakers;   // voix d'origine : on ne le double pas
+    if (!dub.some((s) => s.id === who)) who = dub[0].id;
+    $("#st-who").innerHTML = dub.map((s) =>
       `<button class="chip ${s.id === who ? "on" : ""}" style="--c:${s.color}" data-sp="${s.id}"><i></i>${esc(s.name)}</button>`).join("");
     $("#st-who").querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => { who = Number(b.dataset.sp); renderWho(); }));
-    $(".who").classList.toggle("solo", proj.speakers.length < 2);   // Jouer : un seul personnage, pas de choix à faire
+    $(".who").classList.toggle("solo", dub.length < 2);   // Jouer : un seul personnage, pas de choix à faire
   }
 
   // ------------------------------------------------------------ bande rythmo
@@ -313,7 +316,7 @@
     const v = video.getBoundingClientRect(), stage = $("#st-editor .stage").getBoundingClientRect();
     if (!v.height) return;
     const above = v.top + window.scrollY, below = stage.bottom - v.bottom;
-    editor.style.setProperty("--cine-h", Math.max(180, Math.floor(window.innerHeight - above - below - 12)) + "px");
+    editor.style.setProperty("--cine-h", Math.max(120, Math.floor(window.innerHeight - above - below - 12)) + "px");
   }
   window.addEventListener("resize", resize);
   document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
@@ -387,14 +390,18 @@
     // le nom du personnage une seule fois, en petit au début de sa ligne (la couleur suffit ensuite)
     const tagSize = Math.max(10, Math.round(lh * 0.19));
     ctx.textBaseline = "middle";
-    tagBoxes = [];
+    tagBoxes = []; laneLabels = [];
     const dragY = (row) => drag && drag.moved ? Math.max(fs / 2, Math.min(H - fs / 2, drag.y)) : textY(row);
     if (ROWS() > 1) {
       ctx.font = `800 ${tagSize}px ${getComputedStyle(document.body).fontFamily}`;
+      const canVo = !client && !proj.imported;
       for (let r = 0; r < ROWS(); r++) {
         const sp = proj.speakers[r], name = sp.name.length > 22 ? sp.name.slice(0, 21) + "…" : sp.name;
-        ctx.globalAlpha = 0.85; ctx.fillStyle = sp.color;
-        ctx.fillText(name.toUpperCase(), 12, r * lh + tagSize * 0.95);
+        // Préparer : le nom sert de bouton — 🎙 à doubler (voix retirée) / 🔊 voix d'origine gardée
+        const label = (canVo ? (sp.vo ? "🔊 " : "🎙 ") : "") + name.toUpperCase() + (sp.vo ? " · VOIX D'ORIGINE" : "");
+        ctx.globalAlpha = sp.vo ? 0.65 : 0.85; ctx.fillStyle = sp.color;
+        ctx.fillText(label, 12, r * lh + tagSize * 0.95);
+        if (canVo) laneLabels.push({ row: r, x0: 6, x1: 18 + ctx.measureText(label).width, y0: r * lh, y1: r * lh + tagSize * 2 });
       }
       ctx.globalAlpha = 1;
     }
@@ -430,7 +437,7 @@
         roundRect(ctx, x - 4, y - fs * 0.6, Math.max(textEnd, x + 8) - x + 8, fs * 1.2, 6);
         ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.restore();
       }
-      ctx.globalAlpha = (focus && w.sp !== who ? 0.35 : 1) * (end < bar ? 0.45 : 1);
+      ctx.globalAlpha = (focus && w.sp !== who ? 0.35 : 1) * (end < bar ? 0.45 : 1) * (s.vo ? 0.4 : 1);
       ctx.fillStyle = s.color;
       ctx.save(); ctx.translate(x, y); ctx.scale(scale, squeeze); ctx.fillText(w.w, 0, 1); ctx.restore();
       if (end - textEnd > fs * 1.2) ctx.fillRect(textEnd + 2, y + fs * 0.36, end - textEnd - 2, Math.max(2, fs * 0.07));
@@ -786,6 +793,57 @@
   }
 
   // ------------------------------------------------------------ personnes
+  // ------------------------------------------------------------ voix d'origine par personnage
+  // « Voix d'origine » = on ne le double pas : sa vraie voix est remise dans l'ambiance pendant ses répliques, par
+  // « Mettre à jour les voix » (le serveur mixe la piste des voix déjà séparée : quelques secondes, pas de retraitement).
+  function voSig() {   // même calcul que studio_core.vo_signature
+    const ids = proj.speakers.filter((s) => s.vo).map((s) => s.id).sort((a, b) => a - b);
+    const r = [];
+    proj.words.filter((w) => ids.includes(w.sp)).sort((a, b) => a.s - b.s).forEach((w) => {
+      const s = Math.max(0, w.s - 0.15), e = w.e + 0.15, last = r[r.length - 1];
+      if (last && s - last[1] < 0.5) last[1] = Math.max(last[1], e); else r.push([s, e]);
+    });
+    return ids.join(",") + "|" + r.map(([a, b]) => a.toFixed(1) + "-" + b.toFixed(1)).join(";");
+  }
+  function voPendingUi() {
+    if (!proj) return;
+    const pending = !proj.imported && !client && voSig() !== (proj.voices_sig || "|");
+    const bar = $("#st-vo-bar"), was = !bar.classList.contains("hidden");
+    bar.classList.toggle("hidden", !pending);
+    if (was !== pending) fitCine();   // mode ciné : le bandeau prend de la place sous les commandes
+    document.querySelectorAll(".st-vo-go").forEach((b) => b.classList.toggle("primary", pending));
+  }
+  async function toggleVo(s) {
+    if (client || proj.imported) return;
+    if (s.vo) delete s.vo; else s.vo = true;
+    commitHistory();
+    renderWho(); renderPeople(); voPendingUi();
+    await save({ speakers: proj.speakers });
+    D.toast(s.vo ? `${s.name} : voix d'origine gardée. Clique sur « Mettre à jour les voix ».` : `${s.name} : à doubler (sa voix sera retirée à la mise à jour).`, 4000);
+  }
+  async function rebuildVoices() {
+    if (!proj || proj.imported) return;
+    stopAll();
+    const btns = document.querySelectorAll(".st-vo-go");
+    btns.forEach((b) => { b.disabled = true; b.dataset.label = b.textContent; b.textContent = "Mise à jour des voix…"; });
+    try {
+      if (dirty || saveTimer) await saveNow(true);   // le serveur lit les mots et les personnages enregistrés
+      const t = video.currentTime || 0;
+      video.removeAttribute("src"); video.load();   // la page lâche la vidéo : Windows refuse de remplacer un fichier ouvert
+      let r;
+      try { r = await D.post(`/api/studio/${encodeURIComponent(proj.id)}/voices`); }
+      finally { if (!r) { video.src = url("ambiance.mp4"); video.addEventListener("loadedmetadata", () => { video.currentTime = t; }, { once: true }); } }
+      proj.voices_sig = r.voices_sig;
+      video.src = url("ambiance.mp4") + "?t=" + Date.now();
+      video.addEventListener("loadedmetadata", () => { video.currentTime = t; }, { once: true });
+      const kept = proj.speakers.filter((s) => s.vo).map((s) => s.name);
+      D.toast(kept.length ? `Voix d'origine remise : ${kept.join(", ")}` : "Plus aucune voix d'origine : toutes les voix sont retirées", 4000);
+    } catch (e) { D.toast(e.message, 6000); }
+    btns.forEach((b) => { b.disabled = false; b.textContent = b.dataset.label || "🔊 Mettre à jour les voix"; });
+    voPendingUi();
+  }
+  document.querySelectorAll(".st-vo-go").forEach((b) => (b.onclick = rebuildVoices));
+
   function renderPeople() {
     $("#st-people").innerHTML = proj.speakers.map((s) => {
       const n = lines.filter((l) => l.sp === s.id).length, c = proj.clips.filter((k) => k.sp === s.id).length;
@@ -795,6 +853,7 @@
         <div class="who-col"><input type="text" value="${esc(s.name)}" data-sp="${s.id}" maxlength="30">
           <small>${n} réplique${n > 1 ? "s" : ""} · ${c} prise${c > 1 ? "s" : ""}${typeof s.portrait === "number" ? ` · image à ${fmt(s.portrait)} <a href="#" data-auto="${s.id}">auto</a>` : " · image auto"}</small></div>
         <label class="in-intro" title="Montrer ce personnage dans la présentation"><input type="checkbox" data-intro="${s.id}"${s.intro === false ? "" : " checked"}><span>Présentation</span></label>
+        ${proj.imported ? "" : `<label class="in-intro" title="Ne pas le doubler : sa vraie voix reste dans la scène (après « Mettre à jour les voix »)"><input type="checkbox" data-vo="${s.id}"${s.vo ? " checked" : ""}><span>Voix d'origine</span></label>`}
         ${proj.speakers.length > 1 ? `<button class="btn small icon ghost danger" data-del="${s.id}" title="Supprimer ce personnage">🗑</button>` : ""}</div>`;
     }).join("");
     $("#st-people").querySelectorAll("[data-portrait]").forEach((b) => (b.onclick = async () => {
@@ -830,6 +889,11 @@
       portraits = new Map(); grabPortraits(proj); renderPeople();
       D.toast(`${s.name} supprimé` + (n ? ` : ses répliques sont à ${to.name}` : ""));
     }));
+    $("#st-people").querySelectorAll("[data-vo]").forEach((el) => el.addEventListener("change", () => {
+      const s = speaker(Number(el.dataset.vo));
+      if (!!s.vo !== el.checked) toggleVo(s);
+    }));
+    voPendingUi();
     $("#st-people").querySelectorAll("[data-intro]").forEach((el) => el.addEventListener("change", async () => {
       const s = speaker(Number(el.dataset.intro));
       if (el.checked) delete s.intro; else s.intro = false;
@@ -1358,7 +1422,7 @@
   // Sélection sur la bande : chaque mot est un bloc. Clic = ce mot ; Ctrl + clic (⌘ sur Mac) = ajouter / retirer un mot,
   // comme des fichiers dans l'Explorateur ; Maj + clic = tous les mots de la ligne entre le dernier cliqué et celui-ci.
   // Glisser un mot sélectionné emmène toute la sélection. Clic dans le vide ou Échap = plus rien de sélectionné.
-  let sel = new Set(), selAnchor = null;   // les mots eux-mêmes (pas leurs numéros, qui changent quand on recale)
+  let sel = new Set(), selAnchor = null, laneLabels = [];   // les mots eux-mêmes (pas leurs numéros, qui changent quand on recale)
   function hit(e) {
     const r = band.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const row = Math.min(ROWS() - 1, Math.max(0, Math.floor(y / laneH())));
@@ -1388,6 +1452,8 @@
   band.addEventListener("pointerdown", (e) => {
     if (!proj || client || mode === "record" || mode === "countdown") return;
     const h = hit(e), ctrl = e.ctrlKey || e.metaKey;
+    const lab = laneLabels.find((l) => h.x >= l.x0 && h.x <= l.x1 && h.y >= l.y0 && h.y <= l.y1);
+    if (lab) { toggleVo(proj.speakers[lab.row]); return; }
     if (!h.box) { if (!ctrl && !e.shiftKey) sel.clear(); return; }
     const w = proj.words[h.box.k];
     let toggleOff = false, collapse = false;

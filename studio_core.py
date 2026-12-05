@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -608,12 +609,55 @@ def speech_ranges(words: list[dict], speakers: set[int], gap=0.8, pad=0.12) -> l
     return ranges
 
 
+def vo_ranges(words: list[dict], speakers: list[dict]) -> list[tuple[float, float]]:
+    """Moments où l'on garde la voix d'origine : les mots des personnages réglés sur « voix d'origine »."""
+    return speech_ranges(words, {s["id"] for s in speakers if s.get("vo")}, gap=0.5, pad=0.15)
+
+
+def vo_signature(words: list[dict], speakers: list[dict]) -> str:
+    """Empreinte de ce qui est remis dans l'ambiance (même calcul côté page, pour savoir s'il faut la refaire)."""
+    ids = ",".join(str(i) for i in sorted(s["id"] for s in speakers if s.get("vo")))
+    return ids + "|" + ";".join(f"{a:.1f}-{b:.1f}" for a, b in vo_ranges(words, speakers))
+
+
+def build_vo_ambiance(project_dir: Path, words: list[dict], speakers: list[dict]) -> str:
+    """Refait ambiance.mp4 : l'ambiance sans voix (gardée une fois pour toutes dans ambiance.base.m4a) + la piste des
+    voix, ouverte seulement pendant les répliques des personnages « voix d'origine ». Pas de nouvelle séparation :
+    quelques secondes. Renvoie l'empreinte de ce qui a été fait."""
+    amb, base, vocals = project_dir / "ambiance.mp4", project_dir / "ambiance.base.m4a", project_dir / "vocals.m4a"
+    if not base.exists():   # première fois : l'ambiance actuelle est encore sans aucune voix
+        ffmpeg("-i", str(amb), "-map", "0:a:0", "-vn", "-c:a", "copy", str(project_dir / "ambiance.base.tmp.m4a"))
+        os.replace(project_dir / "ambiance.base.tmp.m4a", base)
+    ranges = vo_ranges(words, speakers)
+    tmp = project_dir / "ambiance.vo.mp4"
+    try:
+        if ranges:
+            fade = 0.06   # petit fondu à chaque bord : pas de clic quand la voix s'ouvre ou se ferme
+            gate = "+".join(f"clip((t-{a:.3f})/{fade},0,1)*clip(({b:.3f}-t)/{fade},0,1)" for a, b in ranges)
+            graph = f"[2:a]volume='min(1,{gate})':eval=frame[v];[1:a][v]amix=inputs=2:duration=first:normalize=0[a]"
+            ffmpeg("-i", str(amb), "-i", str(base), "-i", str(vocals), "-filter_complex", graph, "-map", "0:v:0", "-map", "[a]",
+                   "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(tmp))
+        else:   # plus personne en voix d'origine : l'ambiance sans voix revient telle quelle
+            ffmpeg("-i", str(amb), "-i", str(base), "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", str(tmp))
+        for attempt in range(40):   # Windows : la vidéo peut être encore ouverte par le lecteur de la page quelques instants
+            try:
+                os.replace(tmp, amb)
+                break
+            except PermissionError:
+                if attempt == 39:
+                    raise RuntimeError("la vidéo de la scène est encore ouverte ailleurs, réessaie dans un instant")
+                time.sleep(0.25)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return vo_signature(words, speakers)
+
+
 def render(project_dir: Path, words: list[dict], clips: list[dict], speakers: list[dict], out: Path,
            latency_ms=0, voice=1.0, ambience=1.0, keep_original=True, original=1.0):
     """Ambiance + prises (+ voix d'origine des personnes qu'on n'a pas doublées), sur l'image d'origine."""
     parts = kept_parts(clips)
     dubbed = {c["sp"] for c in clips}
-    others = {s["id"] for s in speakers} - dubbed
+    others = {s["id"] for s in speakers if not s.get("vo")} - dubbed   # « voix d'origine » : déjà dans l'ambiance
     keep = speech_ranges(words, others) if keep_original and (project_dir / "vocals.m4a").exists() else []
     if not parts and not keep:
         raise ValueError("Enregistre au moins une réplique.")

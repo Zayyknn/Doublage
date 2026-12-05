@@ -168,6 +168,8 @@
           </div>
         </div>
         <div class="take-strip client-only" id="st-takes"></div>
+        <div class="notice warn hidden" id="st-vo-bar"><span>Les voix d'origine ont changé : la scène n'est pas encore à jour.</span>
+          <button class="btn small st-vo-go">🔊 Mettre à jour les voix</button></div>
       </div>
 
       <div class="glass card devices pro-only">
@@ -246,6 +248,8 @@
         <h2>Mixage</h2>
         <div class="sep-row studio-only"><span id="st-sep-info">Retrait des voix</span>
           <button class="btn small" id="st-sep-go">Refaire le retrait des voix</button></div>
+        <div class="sep-row studio-only orig-only"><span>Voix d'origine des personnages<small style="display:block;color:var(--muted)">Clique sur le nom d'un personnage au début de sa ligne (🎙 à doubler / 🔊 voix d'origine), puis mets à jour : quelques secondes.</small></span>
+          <button class="btn small st-vo-go">🔊 Mettre à jour les voix</button></div>
         <div class="status hidden" id="st-sep-status"></div>
         <label class="field"><span>Calage des voix <b id="st-lat-val">0 ms</b></span>
           <input type="range" id="st-lat" min="-500" max="500" step="10" value="0"></label>
