@@ -45,19 +45,54 @@ def clean_title(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
-def search(query: str, limit: int = 5) -> list[dict]:
-    """Pages Wikipédia (fr) de films qui correspondent : [{title, description}]."""
-    url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=%d&srsearch=%s"
-           % (limit, urllib.parse.quote(query + " film")))
-    titles = [r["title"] for r in _get(url).get("query", {}).get("search", [])]
+def kind_of(description: str) -> str | None:
+    """« film », « série » (séries télé, mini-séries, dessins animés en épisodes) ou None (personne, saga, livre…)."""
+    d = description.lower()
+    if d.startswith(("saga", "franchise")) or re.search(r"\bs[ée]ries? de (films|romans|livres|jeux|bandes)", d):
+        return None
+    if re.search(r"bande dessin|roman|manga|jeu vid[ée]o|album|livre|comics", d) and not re.search(r"t[ée]l[ée]|anim|film", d):
+        return None
+    if re.match(r"\s*(mini-)?s[ée]rie|\s*feuilleton|\s*sitcom", d):
+        return "série"
+    if re.search(r"\b(t[ée]l[ée])?film\b", d):
+        return "film"
+    if re.search(r"\b(s[ée]rie|mini-s[ée]rie|feuilleton|sitcom)\b", d):
+        return "série"
+    return None
+
+
+def search(query: str, limit: int = 5, series: bool = True) -> list[dict]:
+    """Pages Wikipédia (fr) de films ET de séries qui correspondent : [{title, description, kind}]. Le titre exact
+    passe devant (« La Flamme » : la série de 2020 avant « Flame », film de 1975)."""
+    titles: list[str] = []
+    for suffix in ((" film", " série") if series else (" film",)):
+        url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=%d&srsearch=%s"
+               % (limit, urllib.parse.quote(query + suffix)))
+        for r in _get(url).get("query", {}).get("search", []):
+            if r["title"] not in titles:
+                titles.append(r["title"])
     if not titles:
         return []
     url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=description&titles="
            + urllib.parse.quote("|".join(titles)))
     pages = _get(url).get("query", {}).get("pages", {}).values()
     desc = {p["title"]: p.get("description", "") for p in pages}
-    films_only = [t for t in titles if "film" in desc.get(t, "").lower() and not desc.get(t, "").lower().startswith(("série", "serie", "saga", "franchise"))]
-    return [{"title": t, "description": desc.get(t, "")} for t in films_only]
+    hits = [{"title": t, "description": desc.get(t, ""), "kind": kind_of(desc.get(t, ""))} for t in titles]
+    hits = [h for h in hits if h["kind"]]
+    want = _norm(query)
+    base = lambda t: _norm(re.sub(r"\s*\([^)]*\)\s*$", "", t))
+    exact = [h["title"] for h in hits if base(h["title"]) == want]
+    views: dict[str, int] = {}
+    if len(exact) > 1:   # plusieurs « La Flamme » : la plus consultée d'abord (la série de 2020, pas le film de 1926)
+        try:
+            url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageviews&pvipdays=30&titles="
+                   + urllib.parse.quote("|".join(exact)))
+            views = {pg["title"]: sum(v or 0 for v in (pg.get("pageviews") or {}).values())
+                     for pg in _get(url).get("query", {}).get("pages", {}).values()}
+        except Exception:
+            views = {}
+    hits.sort(key=lambda h: (0, -views.get(h["title"], 0)) if h["title"] in exact else (1, 0))   # tri stable sinon
+    return hits[:max(limit, 8)]
 
 
 def search_with_posters(query: str, limit: int = 8) -> list[dict]:
@@ -163,7 +198,7 @@ def guess(name: str) -> str | None:
     # nom de la saga seul (« OSS 117 ») : le premier film dont le titre commence par ces mots
     key = [w for w in _norm(" ".join(words)) if w not in NOISE]
     if len(key) >= 2:
-        hits = [h["title"] for h in search(" ".join(key), 8) if _norm(h["title"])[:len(key)] == key]
+        hits = [h["title"] for h in search(" ".join(key), 8, series=False) if _norm(h["title"])[:len(key)] == key]
         if len(hits) > 1:   # plusieurs films de la saga : le plus consulté (« OSS 117 » -> Le Caire, pas celui de 1963)
             try:
                 url = ("https://fr.wikipedia.org/w/api.php?action=query&format=json&prop=pageviews&pvipdays=30&titles="
@@ -257,11 +292,21 @@ def _width(path: Path) -> int:
         return 0
 
 
+def _landscape(path: Path) -> bool:
+    """Image plus large que haute : ce n'est pas une affiche (souvent le logo du titre pris sur Wikipédia)."""
+    try:
+        from PIL import Image
+        w, h = Image.open(path).size
+        return w > h
+    except Exception:
+        return False
+
+
 def metahub_enrich(film: dict, folder: Path) -> dict:
     imdb = film.get("imdb")
     if not imdb:   # pas d'identifiant dans Wikidata : recherche par titre (et année) dans Cinemeta
-        hits = _get("https://v3-cinemeta.strem.io/catalog/movie/top/search=%s.json"
-                    % urllib.parse.quote(film["title"]), timeout=10).get("metas", [])
+        hits = _get("https://v3-cinemeta.strem.io/catalog/%s/top/search=%s.json"
+                    % ("series" if film.get("kind") == "série" else "movie", urllib.parse.quote(film["title"])), timeout=10).get("metas", [])
         year = str(film.get("year") or "")
         hit = next((h for h in hits if year and str(h.get("releaseInfo", "")).startswith(year)), None) or (hits[:1] or [None])[0]
         imdb = (hit or {}).get("imdb_id") or (hit or {}).get("id", "")
@@ -269,7 +314,7 @@ def metahub_enrich(film: dict, folder: Path) -> dict:
             return film
         film["imdb"] = imdb
     tmp = folder / "poster.hd.jpg"
-    if _save(METAHUB % ("poster", imdb), tmp) and _width(tmp) > _width(folder / "poster.jpg"):
+    if _save(METAHUB % ("poster", imdb), tmp) and (_width(tmp) > _width(folder / "poster.jpg") or _landscape(folder / "poster.jpg")):
         tmp.replace(folder / "poster.jpg"); film["poster"] = True
     tmp.unlink(missing_ok=True)
     if _save(METAHUB % ("background", imdb), folder / "backdrop.jpg"):
@@ -339,13 +384,17 @@ def check_logo(path: Path) -> tuple[bool, bool]:
 def tmdb_enrich(key: str, film: dict, folder: Path) -> dict:
     """Complète la fiche avec TMDB : résumé et genres en français, accroche, durée, note, logo, image de fond."""
     mid = film.get("tmdb_id")
+    kind = "tv" if film.get("kind") == "série" else "movie"
     if not mid:
-        hits = _tmdb(key, "/search/movie", query=film["title"], language="fr-FR", **({"year": film["year"]} if film.get("year") else {}))
+        year = {("first_air_date_year" if kind == "tv" else "year"): film["year"]} if film.get("year") else {}
+        hits = _tmdb(key, f"/search/{kind}", query=film["title"], language="fr-FR", **year)
         mid = str(hits["results"][0]["id"]) if hits.get("results") else ""
     if not mid:
         return film
-    m = _tmdb(key, f"/movie/{mid}", language="fr-FR")
-    imgs = _tmdb(key, f"/movie/{mid}/images", include_image_language="fr,en,null")
+    m = _tmdb(key, f"/{kind}/{mid}", language="fr-FR")
+    if kind == "tv" and not m.get("runtime"):
+        m["runtime"] = (m.get("episode_run_time") or [None])[0]
+    imgs = _tmdb(key, f"/{kind}/{mid}/images", include_image_language="fr,en,null")
     pick = lambda items, langs: next((i for lang in langs for i in sorted(items, key=lambda x: -x.get("vote_average", 0))
                                       if i.get("iso_639_1") == lang), None)
     base = "https://image.tmdb.org/t/p/"
@@ -417,7 +466,8 @@ def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
                 saved = True
         except Exception:
             saved = False
-    name = re.sub(r"\s*\((film|téléfilm)[^)]*\)\s*$", "", summary.get("title", title))
+    name = re.sub(r"\s*\(((télé)?film|(mini-)?série)[^)]*\)\s*$", "", summary.get("title", title))
+    kind = kind_of(description) or ("série" if re.search(r"\((mini-)?série", title) else "film")
     extra = {"genres": [], "studios": [], "saga": "", "minutes": None, "rating": None, "cats": []}
     if summary.get("wikibase_item"):
         try:
@@ -426,6 +476,7 @@ def fetch(title: str, folder: Path, tmdb_key: str = "") -> dict:
             pass
     film = {"title": name, "wiki": title, "year": year.group(0) if year else "", "about": description,
             "synopsis": summary.get("extract", ""), "poster": saved, "logo": False, "backdrop": False, "tagline": "", **extra,
+            "kind": kind,
             "v": FICHE_VERSION}
     if film.get("logo_file"):   # logo du titre depuis Wikimedia Commons (converti en PNG de 800 px de large)
         if _save("https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(film["logo_file"])

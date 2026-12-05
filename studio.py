@@ -8,12 +8,15 @@
 """
 from __future__ import annotations
 
+import base64
+import io
 import json
 import os
 import re
 import shutil
 import threading
 import time
+import urllib.request
 import uuid
 from importlib import import_module
 from importlib.util import find_spec
@@ -333,7 +336,7 @@ def _film_done(meta: dict) -> bool:
     if not meta.get("film_checked") or meta.get("film_refresh") or _recheck(meta):
         return False
     film = meta.get("film")
-    if not film:
+    if not film or film.get("source") == "manual":   # fiche remplie à la main : jamais refaite toute seule
         return True
     if "cats" not in film or film.get("v", 0) < films.FICHE_VERSION:
         return False
@@ -398,6 +401,8 @@ def films_rescan():
                 continue
             with lock:
                 meta = read(path, "meta.json", {})
+                if (meta.get("film") or {}).get("source") == "manual":
+                    continue   # fiche remplie à la main : on n'y touche pas
                 if meta.get("film"):
                     meta["film_refresh"] = True
                 elif meta.get("film_manual"):
@@ -415,6 +420,8 @@ def film_auto(project_id: str):
     path = project(project_id)
     meta = read(path, "meta.json", {})
     film = meta.get("film")
+    if film and film.get("source") == "manual":
+        return {"film": film}
     has_tmdb = bool(str(load_key_or("tmdb.api_key", "") or "").strip())
     if film and ("cats" not in film or meta.get("film_refresh") or film.get("v", 0) < films.FICHE_VERSION
                  or (has_tmdb and film.get("source") != "tmdb" and not film.get("tmdb_error"))):
@@ -440,6 +447,70 @@ def film_set(project_id: str, data: dict = Body(...)):
         return {"film": _set_film(path, (data.get("wiki") or "").strip() or None, manual=True)}
     except Exception as exc:
         raise HTTPException(502, f"Wikipédia injoignable : {exc}") from exc
+
+
+def _image_in(value: str, target: Path, max_bytes: int = 15_000_000) -> bool:
+    """Image donnée à la main : « data:image/…;base64,… » (fichier choisi ou collé) ou adresse http(s)."""
+    value = (value or "").strip()
+    try:
+        if value.startswith("data:image/"):
+            data = base64.b64decode(value.split(",", 1)[1])
+        elif value.startswith(("http://", "https://")):
+            req = urllib.request.Request(value, headers=films.UA)
+            data = urllib.request.urlopen(req, timeout=20).read(max_bytes + 1)
+        else:
+            return False
+        if not 2000 < len(data) <= max_bytes:
+            return False
+        from PIL import Image
+        img = Image.open(io.BytesIO(data))
+        img.load()
+        if target.suffix == ".png":
+            img.convert("RGBA").save(target, "PNG")
+        else:
+            img.convert("RGB").save(target, "JPEG", quality=92)
+        return True
+    except Exception:
+        return False
+
+
+@router.put("/{project_id}/film/manual")
+def film_manual(project_id: str, data: dict = Body(...)):
+    """Fiche remplie à la main (film ou série introuvable) : titre, année, résumé et images (fichier ou adresse).
+    Une image laissée vide garde celle déjà là ; « remove_<nom> » l'enlève."""
+    path = project(project_id)
+    title = str(data.get("title") or "").strip()[:120]
+    if not title:
+        raise HTTPException(400, "Il faut au moins un titre")
+    with lock:
+        meta = read(path, "meta.json", {})
+    old = meta.get("film") or {}
+    film = {"title": title, "wiki": None, "year": str(data.get("year") or "").strip()[:4],
+            "about": str(data.get("about") or "").strip()[:200], "synopsis": str(data.get("synopsis") or "").strip()[:3000],
+            "kind": "série" if data.get("kind") == "série" else "film", "tagline": "", "genres": [], "studios": [], "saga": "",
+            "minutes": None, "rating": None, "cats": list(old.get("cats") or []), "source": "manual", "v": films.FICHE_VERSION,
+            "poster": bool(old.get("poster")) and (path / "poster.jpg").exists(),
+            "backdrop": bool(old.get("backdrop")) and (path / "backdrop.jpg").exists(),
+            "logo": bool(old.get("logo")) and (path / "logo.png").exists(), "logo_dark": bool(old.get("logo_dark"))}
+    for key, name in (("poster", "poster.jpg"), ("backdrop", "backdrop.jpg"), ("logo", "logo.png")):
+        if data.get(f"remove_{key}"):
+            (path / name).unlink(missing_ok=True)
+            film[key] = False
+        elif data.get(key):
+            if not _image_in(str(data[key]), path / name):
+                raise HTTPException(400, f"Image illisible pour « {dict(poster='affiche', backdrop='image de fond', logo='logo')[key]} »")
+            film[key] = True
+            if key == "logo":
+                film["logo"], film["logo_dark"] = films.check_logo(path / name)
+                film["logo"] = True
+    film["title_in_art"] = bool(old.get("title_in_art"))
+    film["rev"] = int(time.time())   # nouvelle adresse des images : pas de vieille affiche gardée par le navigateur
+    with lock:
+        meta = read(path, "meta.json", {})
+        meta["film"], meta["film_checked"], meta["film_manual"] = film, films.FICHE_VERSION, True
+        meta.pop("film_refresh", None)
+        write(path, "meta.json", meta)
+    return {"film": film}
 
 
 @router.get("/cult/{imdb}")

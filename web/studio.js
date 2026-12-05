@@ -941,7 +941,7 @@
   function renderFilm() {
     const f = proj.film;
     $("#st-film-now").innerHTML = f
-      ? `<div class="fp">${f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent(f.wiki)}" alt="">` : ""}</div>
+      ? `<div class="fp">${f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent((f.wiki || f.title) + (f.v || "") + (f.rev || ""))}" alt="">` : ""}</div>
          <div><b>${esc(f.title)}</b><small>${esc([f.year, f.about].filter(Boolean).join(" · "))}</small>
          <button class="btn small ghost danger" id="st-film-none">Aucun film</button></div>`
       : `<p class="hint" style="margin:0">Aucun film pour cette vidéo : elle apparaît dans « Autres scènes ».</p>`;
@@ -955,7 +955,7 @@
     const f = proj.film, on = !!proj.published;
     $("#st-publish").classList.toggle("done", on);
     $("#st-publish h2").textContent = on ? "✓ Dans la Bibliothèque" : "Dernière étape : la Bibliothèque";
-    $("#st-pub-poster").innerHTML = f && f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent((f.wiki || "") + (f.v || ""))}" alt="">` : "🎬";
+    $("#st-pub-poster").innerHTML = f && f.poster ? `<img src="${url("poster.jpg")}?v=${encodeURIComponent((f.wiki || "") + (f.v || "") + (f.rev || ""))}" alt="">` : "🎬";
     $("#st-pub-title").textContent = f ? `${f.title}${f.year ? " (" + f.year + ")" : ""}` : "Aucun film choisi";
     $("#st-pub-hint").textContent = on ? (f ? "La scène est rangée avec ce film dans la Bibliothèque et dans Jouer." : "Elle est dans « Autres scènes » de la Bibliothèque et de Jouer.")
       : f ? "La scène sera rangée avec ce film, sa jaquette et son résumé." : "Elle sera rangée dans « Autres scènes ». Choisis le film pour avoir sa jaquette.";
@@ -1004,11 +1004,85 @@
     try {
       const hits = await D.api(`/api/studio/film/search?q=${encodeURIComponent(q)}`);
       $("#st-film-results").innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}" title="${esc(h.description)}">
-          <div class="fr-p">${h.poster ? `<img src="${esc(h.poster)}" alt="" loading="lazy">` : "🎬"}</div><b>${esc(h.title.replace(/\s*\((film|téléfilm)[^)]*\)$/, ""))}</b><small>${esc((h.description.match(/(19|20)\d{2}/) || [""])[0])}</small></button>`).join("")
-        : `<p class="hint" style="margin:0">Aucun film trouvé.</p>`;
+          <div class="fr-p">${h.poster ? `<img src="${esc(h.poster)}" alt="" loading="lazy">` : "🎬"}</div><b>${esc(h.title.replace(/\s*\(((télé)?film|(mini-)?série)[^)]*\)$/, ""))}</b><small>${esc([h.kind === "série" ? "Série" : "", (h.description.match(/(19|20)\d{2}/) || [""])[0]].filter(Boolean).join(" · "))}</small></button>`).join("")
+        : `<p class="hint" style="margin:0">Aucun film ni série trouvés : remplis la fiche à la main ci-dessous.</p>`;
       $("#st-film-results").querySelectorAll("[data-hit]").forEach((b) => (b.onclick = () => chooseFilm(hits[b.dataset.hit].title)));
     } catch (e) { $("#st-film-results").innerHTML = ""; D.toast(e.message, 5000); }
   }
+  // ---- fiche remplie à la main : film ou série que la recherche ne trouve pas
+  const fh = { poster: null, backdrop: null, logo: null, remove: {} };   // nouvelle image (data: ou http) par case
+  let fhPick = null;
+  function fhShow(key, src) {
+    const drop = $(`#st-film-form .fh-img[data-key="${key}"] .fh-drop`);
+    drop.style.backgroundImage = src ? `url("${src.replace(/"/g, "%22")}")` : "";
+    drop.classList.toggle("has", !!src);
+  }
+  function fhSet(key, value) { fh[key] = value; delete fh.remove[key]; fhShow(key, value); }
+  const fhRead = (file) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(file); });
+  $("#st-film-hand").onclick = () => {
+    const f = proj.film || {}, form = $("#st-film-form");
+    form.classList.toggle("hidden");
+    if (form.classList.contains("hidden")) return;
+    $("#fh-title").value = f.title || $("#st-film-q").value.trim() || proj.title.replace(/\s+\d{1,2}-\d{1,2}\s+\d{1,2}h\d{2}$/, "").replace(/[_-]+/g, " ");
+    $("#fh-year").value = f.year || "";
+    $("#fh-kind").value = f.kind === "série" ? "série" : "film";
+    $("#fh-synopsis").value = f.synopsis || "";
+    Object.assign(fh, { poster: null, backdrop: null, logo: null, remove: {} });
+    const v = encodeURIComponent((f.wiki || f.title || "") + (f.v || "")) + "&t=" + Date.now();
+    fhShow("poster", f.poster ? url("poster.jpg") + "?v=" + v : null);
+    fhShow("backdrop", f.backdrop ? url("backdrop.jpg") + "?v=" + v : null);
+    fhShow("logo", f.logo ? url("logo.png") + "?v=" + v : null);
+    form.querySelectorAll(".fh-img input").forEach((i) => (i.value = ""));
+    $("#fh-title").focus();
+  };
+  $("#fh-cancel").onclick = () => $("#st-film-form").classList.add("hidden");
+  $("#st-film-form").querySelectorAll(".fh-img").forEach((box) => {
+    const key = box.dataset.key, drop = box.querySelector(".fh-drop");
+    drop.onclick = (e) => {
+      if (drop.classList.contains("has") && e.offsetX > drop.clientWidth - 26 && e.offsetY < 26) {   // ✕ : enlever l'image
+        fh[key] = null; fh.remove[key] = true; fhShow(key, null); return;
+      }
+      fhPick = key; $("#fh-file").value = ""; $("#fh-file").click();
+    };
+    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", async (e) => {
+      e.preventDefault(); drop.classList.remove("over");
+      const file = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/"));
+      if (file) fhSet(key, await fhRead(file));
+      else { const u = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain"); if (/^https?:\/\//.test(u)) fhSet(key, u.trim()); }
+    });
+    drop.tabIndex = 0;
+    drop.addEventListener("pointerdown", () => drop.focus());
+    drop.addEventListener("paste", async (e) => {   // image copiée (clic droit → Copier l'image) ou son adresse
+      e.preventDefault();
+      const item = [...e.clipboardData.items].find((x) => x.type.startsWith("image/"));
+      if (item) { fhSet(key, await fhRead(item.getAsFile())); return; }
+      const u = (e.clipboardData.getData("text/plain") || "").trim();
+      if (/^https?:\/\//.test(u)) fhSet(key, u);
+      else D.toast("Copie d'abord une image, ou l'adresse d'une image (qui commence par http)");
+    });
+  });
+  $("#fh-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (file && fhPick) fhSet(fhPick, await fhRead(file));
+  });
+  $("#fh-save").onclick = async () => {
+    const body = { title: $("#fh-title").value.trim(), year: $("#fh-year").value.trim(), kind: $("#fh-kind").value,
+      synopsis: $("#fh-synopsis").value.trim() };
+    if (!body.title) { D.toast("Il faut au moins un titre"); return; }
+    body.about = body.kind === "série" ? "Série" : "Film";
+    for (const k of ["poster", "backdrop", "logo"]) { if (fh[k]) body[k] = fh[k]; if (fh.remove[k]) body["remove_" + k] = true; }
+    const btn = $("#fh-save"); btn.disabled = true; btn.textContent = "Enregistrement…";
+    try {
+      const r = await D.api(`/api/studio/${encodeURIComponent(proj.id)}/film/manual`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      proj.film = r.film;
+      proj.film_checked = true; renderFilm(); renderPublish();
+      $("#st-film-form").classList.add("hidden");
+      D.toast(`Fiche enregistrée : ${r.film.title}`);
+    } catch (e) { D.toast(e.message, 5000); }
+    btn.disabled = false; btn.textContent = "✓ Enregistrer la fiche";
+  };
   $("#st-film-go").onclick = searchFilm;
   $("#st-film-q").addEventListener("keydown", (e) => { if (e.key === "Enter") searchFilm(); });
 

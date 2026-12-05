@@ -975,3 +975,20 @@ input, select, textarea { font-family: var(--font); }
 #st-tv { position: relative; }
 .band-edit { position: absolute; z-index: 30; padding: 0 10px; border-radius: 8px; border: 2px solid var(--c, #fff); background: #14120f; color: var(--c, #fff);
   font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.6); outline: none; }
+
+/* Fiche film/série remplie à la main (carte Film de Préparer) */
+.film-hand { margin-top: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,.18); }
+.film-hand .fh-row { display: flex; flex-wrap: wrap; gap: 0 8px; } .film-hand .fh-row .field:first-child { flex: 1 1 100%; } .film-hand .fh-small { flex: 1 1 0; }
+.film-hand textarea { width: 100%; resize: vertical; }
+.fh-imgs { display: grid; grid-template-columns: 0.62fr 1.3fr 1.3fr; gap: 10px; align-items: start; }
+.fh-drop:focus { outline: 2px solid var(--ivory); outline-offset: 2px; }
+.fh-img { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fh-img input { padding: 6px 8px; border-radius: 9px; font-size: 12px; min-width: 0; }
+.fh-drop { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; border: 2px dashed var(--line-strong); display: grid; place-items: center; cursor: pointer;
+  background: var(--ink-3) center / cover no-repeat; text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; transition: border-color .15s; }
+.fh-img.wide .fh-drop { aspect-ratio: 16 / 9; }
+.fh-img[data-key="logo"] .fh-drop { background-size: contain; background-color: #2a2622; }
+.fh-drop small { display: block; font-weight: 400; font-size: 11px; opacity: .8; }
+.fh-drop:hover, .fh-drop.over { border-color: var(--sync); color: var(--ivory); }
+.fh-drop.has span { display: none; } .fh-drop.has { border-style: solid; }
+.fh-drop.has::after { content: "✕"; position: absolute; top: 4px; right: 6px; font-size: 13px; color: #fff; text-shadow: 0 0 4px #000; }

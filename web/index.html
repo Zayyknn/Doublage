@@ -210,6 +210,21 @@
         <div class="film-now" id="st-film-now"></div>
         <div class="film-search"><input type="text" id="st-film-q" placeholder="Titre du film…"><button class="btn small" id="st-film-go">Rechercher</button></div>
         <div class="film-results" id="st-film-results"></div>
+        <button class="btn small ghost" id="st-film-hand" style="margin-top:10px">✎ Pas trouvé ? Remplir la fiche à la main</button>
+        <div class="film-hand hidden" id="st-film-form">
+          <div class="fh-row"><label class="field"><span>Titre</span><input type="text" id="fh-title" maxlength="120"></label>
+            <label class="field fh-small"><span>Année</span><input type="text" id="fh-year" maxlength="4" inputmode="numeric"></label>
+            <label class="field fh-small"><span>Type</span><select id="fh-kind"><option value="film">Film</option><option value="série">Série</option></select></label></div>
+          <label class="field"><span>Résumé</span><textarea id="fh-synopsis" rows="4" maxlength="3000"></textarea></label>
+          <p class="hint" style="margin:4px 0 8px">Pour chaque image : clique sur la case pour choisir un fichier, glisse une image dessus, ou sélectionne la case et colle (Ctrl+V) une image copiée ou son adresse. Le ✕ enlève l'image.</p>
+          <div class="fh-imgs">
+            <div class="fh-img" data-key="poster"><div class="fh-drop"><span>Affiche<small>en hauteur</small></span></div></div>
+            <div class="fh-img wide" data-key="backdrop"><div class="fh-drop"><span>Image de fond<small>en largeur</small></span></div></div>
+            <div class="fh-img wide" data-key="logo"><div class="fh-drop"><span>Logo du titre<small>facultatif</small></span></div></div>
+          </div>
+          <input type="file" id="fh-file" accept="image/*" class="hidden">
+          <div class="btns" style="margin-top:12px"><button class="btn small primary" id="fh-save">✓ Enregistrer la fiche</button><button class="btn small ghost" id="fh-cancel">Annuler</button></div>
+        </div>
       </div>
 
       <div class="glass card clips-card">
