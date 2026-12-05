@@ -1896,18 +1896,6 @@
   // Fond, au choix (Réglages, ou le bouton en bas à gauche de l'accueil) : « image-video » (défaut) l'image puis
   // l'extrait de 10 s, « video » l'extrait seul, « image » l'image seule.
   const FOND = "studio-fond-accueil";
-  // Mise en page de l'accueil Jouer : la nouvelle par défaut, l'ancienne (1.5.36) d'un interrupteur dans Réglages
-  const NF_CLASSIC = "nf-classic";
-  const nfClassic = () => { try { return localStorage.getItem(NF_CLASSIC) === "1"; } catch { return false; } };
-  document.documentElement.classList.toggle("nf-classic", nfClassic());
-  if ($("#nf-classic")) {
-    $("#nf-classic").checked = nfClassic();
-    $("#nf-classic").addEventListener("change", (e) => {
-      try { localStorage.setItem(NF_CLASSIC, e.target.checked ? "1" : ""); } catch {}
-      document.documentElement.classList.toggle("nf-classic", e.target.checked);
-      D.toast(e.target.checked ? "Ancienne mise en page de Jouer" : "Nouvelle mise en page de Jouer", 2500);
-    });
-  }
   const nfMode = () => { try { return localStorage.getItem(FOND) || "image-video"; } catch { return "image-video"; } };
   function nfBackdrop(img, video, g, onDone) {
     if (g.pers) {   // groupe « n personnes » : la bannière dessinée, pas d'image ni de vidéo de film

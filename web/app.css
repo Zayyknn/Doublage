@@ -996,39 +996,3 @@ input, select, textarea { font-family: var(--font); }
 #st-vo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 #st-vo-bar.hidden { display: none; }
 #st-vo-bar .btn { width: auto; flex: none; }
-
-/* ============================== JOUER : MISE EN PAGE 2 (05/12) ==============================
-   Tout ce bloc ne s'applique qu'à la nouvelle mise en page ; Réglages → Accueil de Jouer → « Ancienne mise en page »
-   pose html.nf-classic et l'affichage redevient exactement celui de la 1.5.36. */
-@media (min-width: 1000px) {
-  /* l'image d'accueil laisse dépasser la première rangée en bas de l'écran */
-  html:not(.nf-classic) .nf-hero { min-height: clamp(420px, 76vh, 820px); margin-bottom: 4px; justify-content: flex-start; background: var(--ink); }
-  /* titre, infos et boutons calés à gauche, sur la même marge que le logo de la barre et les rangées */
-  html:not(.nf-classic) .nf-hero-in { text-align: left; padding: 0 0 clamp(34px, 8vh, 72px) 4.35%; max-width: min(46%, 640px); }
-  html:not(.nf-classic) .nf-logo { margin: 0 0 16px; max-width: min(440px, 100%); max-height: 19vh; object-position: left bottom; }
-  html:not(.nf-classic) .nf-hero-in h1 { font-size: clamp(34px, 4.2vw, 60px); }
-  html:not(.nf-classic) .nf-meta { letter-spacing: .03em; font-size: 15px; margin-bottom: 20px; color: rgba(255,255,255,.82); }
-  html:not(.nf-classic) .nf-actions { justify-content: flex-start; gap: 12px; }
-  html:not(.nf-classic) .nf-actions .nf-play { order: -1; padding: 12px 28px; }   /* Jouer d'abord, puis infos et + */
-  html:not(.nf-classic) .nf-round { width: 46px; height: 46px; }
-  /* voile à gauche : le texte reste lisible sur n'importe quelle image */
-  html:not(.nf-classic) .nf-hero::after {
-    background: linear-gradient(90deg, rgba(20,20,20,.78) 0%, rgba(20,20,20,.45) 30%, rgba(20,20,20,0) 58%),
-                linear-gradient(0deg, var(--ink) 0%, var(--ink) 3%, rgba(14,12,11,.55) 24%, rgba(14,12,11,0) 48%),
-                linear-gradient(180deg, rgba(0,0,0,.55), transparent 20%); }
-  html:not(.nf-classic) .nf-dots { right: 4.35%; bottom: clamp(44px, 9vh, 82px); }
-  html:not(.nf-classic) .nf-pcard { right: 6%; height: min(58%, 480px); }
-  html:not(.nf-classic) .nf-fond { left: 4.35%; bottom: 14px; }
-}
-/* rangées : titres alignés, plus d'air, cartes de même taille */
-html:not(.nf-classic) .nf-row { margin: 0 0 30px; }
-html:not(.nf-classic) .nf-row h3 { font-size: 19px; letter-spacing: .005em; margin: 0 0 8px; }
-html:not(.nf-classic) .nf-scroll { gap: 14px; padding: 8px 0 14px; }
-html:not(.nf-classic) .nf-film { width: clamp(128px, 10.6vw, 176px); display: flex; flex-direction: column; gap: 7px; }
-html:not(.nf-classic) .nf-film .pp { border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 6px 18px rgba(0,0,0,.35); }
-html:not(.nf-classic) .nf-film:hover .pp, html:not(.nf-classic) .nf-film:focus-visible .pp { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 2px rgba(255,255,255,.5), 0 14px 30px rgba(0,0,0,.6); }
-/* « Nombre de personnes » : le compte en petit sous la carte, les catégories vides en retrait */
-html:not(.nf-classic) .pers-film .pers-count { margin-top: 0; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.7); padding-left: 2px; }
-html:not(.nf-classic) .pers-film.empty .pp { opacity: .45; filter: saturate(.6); }
-html:not(.nf-classic) .pers-film.empty .pers-count { color: rgba(255,255,255,.4); font-weight: 500; }
-html:not(.nf-classic) .pers-film.empty:hover .pp { opacity: .7; }
