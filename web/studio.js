@@ -425,6 +425,11 @@
       const squeeze = scale < 0.45 ? Math.max(0.4, scale / 0.45) : 1;        // très serré : le mot rapetisse aussi en hauteur
       const textEnd = x + natural * scale, end = Math.min(x + width, x + room + fs * 0.1);
       boxes.push({ k, x0: x, x1: Math.max(textEnd, x + width * 0.9), row: wordRow[k] || 0 });
+      if (sel.has(w)) {   // mot sélectionné : un bloc surligné à sa couleur
+        ctx.save(); ctx.fillStyle = s.color; ctx.strokeStyle = s.color; ctx.lineWidth = 2;
+        roundRect(ctx, x - 4, y - fs * 0.6, Math.max(textEnd, x + 8) - x + 8, fs * 1.2, 6);
+        ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ctx.restore();
+      }
       ctx.globalAlpha = (focus && w.sp !== who ? 0.35 : 1) * (end < bar ? 0.45 : 1);
       ctx.fillStyle = s.color;
       ctx.save(); ctx.translate(x, y); ctx.scale(scale, squeeze); ctx.fillText(w.w, 0, 1); ctx.restore();
@@ -1350,52 +1355,65 @@
 
   // ------------------------------------------------------------ glisser un mot sur l'autre ligne de la bande
   let boxes = [], tagBoxes = [], drag = null;
-  const endsSentence = (w) => /[.?!…]\s*$/.test(w.w);
+  // Sélection sur la bande : chaque mot est un bloc. Clic = ce mot ; Ctrl + clic (⌘ sur Mac) = ajouter / retirer un mot,
+  // comme des fichiers dans l'Explorateur ; Maj + clic = tous les mots de la ligne entre le dernier cliqué et celui-ci.
+  // Glisser un mot sélectionné emmène toute la sélection. Clic dans le vide ou Échap = plus rien de sélectionné.
+  let sel = new Set(), selAnchor = null;   // les mots eux-mêmes (pas leurs numéros, qui changent quand on recale)
   function hit(e) {
     const r = band.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const row = Math.min(ROWS() - 1, Math.max(0, Math.floor(y / laneH())));
     return { x, y, row, box: boxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3),
              tag: tagBoxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3) };
   }
-  // Ce qui part : le mot attrapé seul ; avec Maj, lui et la fin de sa phrase (« Aller » emmène « Aller, aller. ») ;
-  // avec Ctrl (⌘ sur Mac), toute la réplique.
-  function dragSet(h) {
-    if (h.whole) { const line = lines.find((l) => l.words.includes(h.box.k)); return { line, set: new Set(line.words) }; }
-    if (!h.shift) return { line: null, set: new Set([h.box.k]) };   // par défaut : ce mot seulement
-    const line = lines.find((l) => l.words.includes(h.box.k)), set = new Set();
-    for (const j of line.words.slice(line.words.indexOf(h.box.k))) {
-      set.add(j);
-      if (endsSentence(proj.words[j])) break;
-    }
-    return { line: null, set };
-  }
-  // Glisser un mot : vers la gauche ou la droite, il est recalé dans le temps (avec Maj : la fin de sa phrase ; avec Ctrl :
-  // toute la réplique) sans toucher au reste de la bande — il s'arrête contre les mots voisins du même personnage.
-  // Vers le haut ou le bas, il passe à un autre personnage. Le sens est choisi au début du geste.
+  // Glisser vers la gauche ou la droite : la sélection est recalée dans le temps, sans toucher au reste de la bande — elle
+  // s'arrête contre les mots non sélectionnés du même personnage. Vers le haut ou le bas : elle passe à un autre
+  // personnage. Le sens est choisi au début du geste.
   function timeLimits(set) {
-    const ks = [...set], mine = ks.map((k) => proj.words[k]);
-    const first = Math.min(...mine.map((w) => w.s)), last = Math.max(...mine.map((w) => w.e)), sp = mine[0].sp;
-    let prevEnd = 0, nextStart = video.duration || proj.duration || last + 60;
-    proj.words.forEach((w, k) => {
-      if (set.has(k) || w.sp !== sp) return;
-      if (w.e <= first + 0.001) prevEnd = Math.max(prevEnd, w.e);
-      else if (w.s >= last - 0.001) nextStart = Math.min(nextStart, w.s);
-    });
-    return { min: Math.min(0, prevEnd + 0.02 - first), max: Math.max(0, nextStart - 0.02 - last) };
+    let min = -Infinity, max = Infinity;
+    const end = video.duration || proj.duration || 1e9;
+    for (const k of set) {
+      const w = proj.words[k];
+      let prevEnd = 0, nextStart = end;
+      proj.words.forEach((o, j) => {
+        if (set.has(j) || o.sp !== w.sp) return;
+        if (o.e <= w.s + 0.001) prevEnd = Math.max(prevEnd, o.e);
+        else if (o.s >= w.e - 0.001) nextStart = Math.min(nextStart, o.s);
+      });
+      min = Math.max(min, prevEnd + 0.02 - w.s);
+      max = Math.min(max, nextStart - 0.02 - w.e);
+    }
+    return { min: Math.min(0, min), max: Math.max(0, max) };
   }
+  const selIndexes = () => new Set(proj.words.map((w, k) => (sel.has(w) ? k : -1)).filter((k) => k >= 0));
   band.addEventListener("pointerdown", (e) => {
     if (!proj || client || mode === "record" || mode === "countdown") return;
-    const h = hit(e);
-    if (!h.box && !h.tag) return;
-    const from = h.tag ? h.tag.row : h.box.row;
-    h.shift = e.shiftKey; h.whole = e.ctrlKey || e.metaKey;
-    drag = { ...dragSet(h), from, y: h.y, row: from, moved: false, x0: e.clientX, y0: e.clientY, axis: null, dt: 0 };
-    drag.lim = timeLimits(drag.set);
+    const h = hit(e), ctrl = e.ctrlKey || e.metaKey;
+    if (!h.box) { if (!ctrl && !e.shiftKey) sel.clear(); return; }
+    const w = proj.words[h.box.k];
+    let toggleOff = false, collapse = false;
+    if (ctrl) {
+      if (sel.has(w)) toggleOff = true; else sel.add(w);   // un mot déjà pris se retire au relâché, s'il n'a pas bougé
+      selAnchor = w;
+    } else if (e.shiftKey && selAnchor && proj.words.includes(selAnchor)) {
+      const a = Math.min(selAnchor.s, w.s), b = Math.max(selAnchor.s, w.s), row = wordRow[h.box.k];
+      sel = new Set(proj.words.filter((o, k) => wordRow[k] === row && o.s >= a - 1e-6 && o.s <= b + 1e-6));
+    } else {
+      if (!sel.has(w)) sel = new Set([w]); else collapse = sel.size > 1;   // clic simple sur un mot du groupe : lui seul, s'il n'a pas bougé
+      selAnchor = w;
+    }
+    const set = selIndexes();
+    if (!set.size) return;
+    drag = { set, word: w, toggleOff, collapse, from: h.box.row, y: h.y, row: h.box.row, moved: false,
+             x0: e.clientX, y0: e.clientY, axis: null, dt: 0 };
+    drag.lim = timeLimits(set);
     band.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sel.size && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) sel.clear();
+  });
   band.addEventListener("pointermove", (e) => {
-    if (!drag) { const h = proj && !client ? hit(e) : {}; band.style.cursor = h.box || h.tag ? "grab" : ""; return; }
+    if (!drag) { const h = proj && !client ? hit(e) : {}; band.style.cursor = h.box ? "grab" : ""; return; }
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (!drag.axis) {
       if (Math.hypot(dx, dy) < 6) return;
@@ -1413,27 +1431,34 @@
   });
   band.addEventListener("pointerup", () => {
     if (!drag) return;
-    const { set, from, row, axis, dt } = drag;
+    const { set, from, row, axis, dt, word, toggleOff, collapse } = drag;
     drag = null; band.style.cursor = "";
+    if (!axis) {   // simple clic : mise à jour de la sélection
+      if (toggleOff) sel.delete(word);
+      else if (collapse) sel = new Set([word]);
+      return;
+    }
+    const label = (ws) => { const t = ws.map((x) => x.w).join(" "); return t.length > 40 ? t.slice(0, 38) + "…" : t; };
     if (axis === "time") {
       if (Math.abs(dt) < 0.01) return;
       const words = proj.words.map((w, k) => set.has(k) ? { ...w, s: +(w.s + dt).toFixed(3), e: +(w.e + dt).toFixed(3) } : w);
       const moved = [...set].sort((a, b) => a - b).map((k) => words[k]);
+      sel = new Set(moved); selAnchor = moved.includes(selAnchor) ? selAnchor : moved[moved.length - 1];
       words.sort((a, b) => a.s - b.s);   // le serveur range aussi les mots par début
       applyWords(words, true);
-      const text = moved.map((w) => w.w).join(" ");
-      D.toast(`« ${text.length > 40 ? text.slice(0, 38) + "…" : text} » ${dt > 0 ? "+" : "−"}${Math.abs(dt).toFixed(2).replace(".", ",")} s`, 2500);
+      D.toast(`« ${label(moved)} » ${dt > 0 ? "+" : "−"}${Math.abs(dt).toFixed(2).replace(".", ",")} s`, 2500);
       return;
     }
-    if (axis !== "row" || row === from) return;
+    if (row === from) return;
     // Les mots vont au personnage de la ligne visée (une ligne par personnage)
     const ks = [...set].sort((a, b) => a - b);
     const best = (proj.speakers[row] || {}).id;
     if (best === undefined) return;
     ks.forEach((k) => (proj.words[k] = { ...proj.words[k], sp: best }));
+    const moved = ks.map((k) => proj.words[k]);
+    sel = new Set(moved); selAnchor = moved[moved.length - 1];
     applyWords(proj.words, true);
-    const text = ks.map((k) => proj.words[k].w).join(" ");
-    D.toast(`« ${text.length > 40 ? text.slice(0, 38) + "…" : text} » → ${speaker(best).name}`);
+    D.toast(`« ${label(moved)} » → ${speaker(best).name}`);
   });
   // Double-clic sur un mot de la bande : une zone de texte s'ouvre dessus (lecture mise en pause), Entrée valide,
   // Échap annule. Plusieurs mots tapés se partagent la durée du mot ; vide = mot supprimé.
