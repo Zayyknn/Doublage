@@ -383,26 +383,18 @@
         ctx.fillRect(x0, l.row * lh + lh - 5, x1 - x0, 3); ctx.globalAlpha = 1;
       }
     }
-    // étiquette du personnage juste avant chaque réplique
+    // le nom du personnage une seule fois, en petit au début de sa ligne (la couleur suffit ensuite)
     const tagSize = Math.max(10, Math.round(lh * 0.19));
     ctx.textBaseline = "middle";
     tagBoxes = [];
     const dragY = (row) => drag && drag.moved ? Math.max(fs / 2, Math.min(H - fs / 2, drag.y)) : textY(row);
-    for (const l of lines) {
-      const x = bar + (l.s - t) * pps;
-      if (x > W + 200) break;
-      if (bar + (l.e - t) * pps < -10) continue;
-      const s = speaker(l.sp);
+    if (ROWS() > 1) {
       ctx.font = `800 ${tagSize}px ${getComputedStyle(document.body).fontFamily}`;
-      const label = (s.name.length > 16 ? s.name.slice(0, 15) + "…" : s.name).toUpperCase();
-      const w = ctx.measureText(label).width + tagSize;
-      const h = tagSize * 1.7, gap = tagSize * 0.6;
-      const y = drag && drag.moved && drag.line === l ? dragY(l.row) : textY(l.row);
-      tagBoxes.push({ line: l, x0: x - w - gap, x1: x, row: l.row });
-      ctx.globalAlpha = (focus && l.sp !== who ? 0.4 : 1) * (bar + (l.e - t) * pps < bar ? 0.45 : 1);
-      ctx.fillStyle = s.color; roundRect(ctx, x - w - gap, y - h / 2, w, h, 3); ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.fillText(label, x - w - gap + tagSize / 2, y + 1);
+      for (let r = 0; r < ROWS(); r++) {
+        const sp = proj.speakers[r], name = sp.name.length > 22 ? sp.name.slice(0, 21) + "…" : sp.name;
+        ctx.globalAlpha = 0.85; ctx.fillStyle = sp.color;
+        ctx.fillText(name.toUpperCase(), 12, r * lh + tagSize * 0.95);
+      }
       ctx.globalAlpha = 1;
     }
     // les mots : chacun couvre exactement sa durée ; s'il est tenu longtemps, un trait le prolonge
@@ -1290,9 +1282,9 @@
              tag: tagBoxes.find((b) => b.row === row && x >= b.x0 - 3 && x <= b.x1 + 3) };
   }
   // Ce qui part : le mot attrapé seul ; avec Maj, lui et la fin de sa phrase (« Aller » emmène « Aller, aller. ») ;
-  // l'étiquette du personnage emmène toute la réplique.
+  // avec Ctrl (⌘ sur Mac), toute la réplique.
   function dragSet(h) {
-    if (h.tag) return { line: h.tag.line, set: new Set(h.tag.line.words) };
+    if (h.whole) { const line = lines.find((l) => l.words.includes(h.box.k)); return { line, set: new Set(line.words) }; }
     if (!h.shift) return { line: null, set: new Set([h.box.k]) };   // par défaut : ce mot seulement
     const line = lines.find((l) => l.words.includes(h.box.k)), set = new Set();
     for (const j of line.words.slice(line.words.indexOf(h.box.k))) {
@@ -1306,7 +1298,7 @@
     const h = hit(e);
     if (!h.box && !h.tag) return;
     const from = h.tag ? h.tag.row : h.box.row;
-    h.shift = e.shiftKey;
+    h.shift = e.shiftKey; h.whole = e.ctrlKey || e.metaKey;
     drag = { ...dragSet(h), from, y: h.y, row: from, moved: false };
     band.setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -1331,6 +1323,52 @@
     const text = ks.map((k) => proj.words[k].w).join(" ");
     D.toast(`« ${text.length > 40 ? text.slice(0, 38) + "…" : text} » → ${speaker(best).name}`);
   });
+  // Double-clic sur un mot de la bande : une zone de texte s'ouvre dessus (lecture mise en pause), Entrée valide,
+  // Échap annule. Plusieurs mots tapés se partagent la durée du mot ; vide = mot supprimé.
+  let bandEdit = null;
+  band.addEventListener("dblclick", (e) => {
+    if (!proj || client || mode === "record" || mode === "countdown") return;
+    const h = hit(e);
+    if (!h.box) return;
+    if ((mode === "play" || mode === "orig") && !video.paused) togglePause();
+    drag = null;
+    editWordOnBand(h.box);
+  });
+  function editWordOnBand(b) {
+    if (bandEdit) bandEdit.remove();
+    const w = proj.words[b.k], host = $("#st-tv");
+    const hr = host.getBoundingClientRect(), br = band.getBoundingClientRect(), lh = laneH();
+    const inp = document.createElement("input");
+    inp.className = "band-edit"; inp.value = w.w; inp.spellcheck = true;
+    inp.style.setProperty("--c", speaker(w.sp).color);
+    inp.style.left = Math.max(0, br.left - hr.left + b.x0 - 6) + "px";
+    inp.style.top = (br.top - hr.top + b.row * lh + lh * 0.12) + "px";
+    inp.style.height = Math.round(lh * 0.76) + "px";
+    inp.style.fontSize = Math.round(lh * 0.42) + "px";
+    inp.style.width = Math.max(120, b.x1 - b.x0 + 60) + "px";
+    host.appendChild(inp); bandEdit = inp;
+    inp.focus(); inp.select();
+    let done = false;
+    const close = (keep) => {
+      if (done) return; done = true;
+      inp.remove(); if (bandEdit === inp) bandEdit = null;
+      if (!keep) return;
+      const text = inp.value.trim().split(/\s+/).filter(Boolean);
+      const k = proj.words.indexOf(w);
+      if (k < 0 || (text.length === 1 && text[0] === w.w)) return;
+      const step = (w.e - w.s) / Math.max(1, text.length);
+      const fresh = text.map((t, i) => ({ ...w, w: t, s: w.s + i * step, e: i === text.length - 1 ? w.e : w.s + (i + 1) * step - 0.02 }));
+      fresh.slice(1).forEach((f) => delete f.nl);
+      applyWords([...proj.words.slice(0, k), ...fresh, ...proj.words.slice(k + 1)], true);
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); close(true); }
+      else if (e.key === "Escape") { e.preventDefault(); close(false); }
+      e.stopPropagation();
+    });
+    inp.addEventListener("blur", () => close(true));
+  }
+
   $("#st-delete").onclick = async () => {
     const b = $("#st-delete");
     if (!b.classList.contains("armed")) {  // pas de confirm() : la fenêtre de l'appli Mac ne l'affiche pas toujours

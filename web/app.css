@@ -970,3 +970,8 @@ input, select, textarea { font-family: var(--font); }
 /* Bibliothèque : supprimer une scène */
 .nf-sc .sc-del { margin-right: 8px; white-space: nowrap; }
 .nf-sc .sc-del.armed { background: var(--sync); color: #fff; border-color: var(--sync); }
+
+/* Double-clic sur un mot de la bande : la zone de texte posée dessus */
+#st-tv { position: relative; }
+.band-edit { position: absolute; z-index: 30; padding: 0 10px; border-radius: 8px; border: 2px solid var(--c, #fff); background: #14120f; color: var(--c, #fff);
+  font-family: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.6); outline: none; }
